@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-android-mitv4a:
-    name: Build FakeAtv APK for MiTV4A (API 23, unsigned)
+    name: Build FakeAtv APK for MiTV4A (API 23, signed)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -44,15 +44,49 @@ jobs:
         with:
           tool: cargo-ndk
 
-      - name: Build Android APK (unsigned, no signing certificate required)
+      - name: Build Android APK (unsigned)
         run: |
           chmod +x ./scripts/*.sh
           chmod +x ./android-tv/gradlew
           ./scripts/build_android.sh release
 
+      - name: Sign APK with mitv4a release key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          echo "Restore keystore from secret"
+          echo "$KEYSTORE_B64" | base64 -d > /tmp/mitv4a-release.jks
+
+          BT=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n1)
+          echo "Using build-tools: $BT"
+          UNSIGNED=$(find android-tv/app/build/outputs/apk/release -name '*.apk' | head -n1)
+          echo "Unsigned APK: $UNSIGNED"
+
+          VERSION=$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' android-tv/app/build.gradle.kts | head -n1)
+          [ -z "$VERSION" ] && VERSION="unknown"
+          OUT="FakeAtv-release-${VERSION}.apk"
+
+          "$BT/zipalign" -f -p 4 "$UNSIGNED" /tmp/aligned.apk
+          "$BT/apksigner" sign \
+            --ks /tmp/mitv4a-release.jks \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASS" \
+            --key-pass "pass:$KEYSTORE_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUT" /tmp/aligned.apk
+
+          "$BT/apksigner" verify --verbose "$OUT"
+          echo "Signed APK: $OUT"
+          rm -f /tmp/mitv4a-release.jks /tmp/aligned.apk
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: FakeAtv-mitv4a-APK
-          path: android-tv/app/build/outputs/apk/release/*.apk
+          path: FakeAtv-release-*.apk
           retention-days: 30
