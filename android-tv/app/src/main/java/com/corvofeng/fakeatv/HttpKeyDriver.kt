@@ -30,7 +30,7 @@ object HttpKeyDriver {
         "left" to 21,           // DPAD_LEFT
         "right" to 22,          // DPAD_RIGHT
         "select" to 23,         // DPAD_CENTER
-        "menu" to 4,            // BACK  (iOS remote's back button is named "menu" in atv-core)
+        "menu" to 82,           // MENU (v1.5.6: MiTV4A verified responsive; 4/BACK had no visible effect)
         "home" to 3,            // HOME
         "volume_up" to 24,      // VOLUME_UP
         "volume_down" to 25,    // VOLUME_DOWN

@@ -70,6 +70,15 @@ class AtvService : Service(), AtvNative.Callback {
     private var currentName: String? = null
     private var currentPin: Int = 1111
 
+    // v1.5.6: iPhone volume/mute arrive via MediaControlCommand(SetVolume) ->
+    // onAudio(), NOT via _hidC -> onButton(). Track state here so we can turn
+    // those changes into HTTP /key presses (24/25/164), the proven MiTV path.
+    // -1.0 means "no state yet" so the first callback only records, never injects.
+    @Volatile
+    private var lastAudioVolume: Double = -1.0
+    @Volatile
+    private var lastAudioMuted: Boolean = false
+
     @Volatile
     private var isStopping = false
     private var startThread: Thread? = null
@@ -373,6 +382,33 @@ class AtvService : Service(), AtvNative.Callback {
     }
 
     override fun onAudio(volume: Double, muted: Boolean) {
+        // v1.5.6: The Apple Remote sends volume/mute over MediaControlCommand
+        // (SetVolume), which reaches here via onAudio() -- it never goes through
+        // onButton()/KeyDispatcher. Before this fix the change only appeared in
+        // the live event log but no HTTP /key was sent, so the TV did nothing.
+        // Turn the state delta into the same keycodes the remote's curl test
+        // proved works: 24=VOLUME_UP, 25=VOLUME_DOWN, 164=VOLUME_MUTE.
+        val prevVolume = lastAudioVolume
+        val prevMuted = lastAudioMuted
+        lastAudioVolume = volume
+        lastAudioMuted = muted
+
+        if (prevVolume >= 0.0) {
+            if (muted != prevMuted) {
+                // Mute toggled -> VOLUME_MUTE (164). The TVRemoteIME handles
+                // this as a system-level mute, independent of focused window.
+                val engine = KeyDispatcher.dispatchButton("mute")
+                Log.i(TAG, "onAudio: mute $prevMuted->$muted via [$engine]")
+            } else if (volume > prevVolume + 0.0001) {
+                val engine = KeyDispatcher.dispatchButton("volume_up")
+                Log.i(TAG, "onAudio: volume up $prevVolume->$volume via [$engine]")
+            } else if (volume < prevVolume - 0.0001) {
+                val engine = KeyDispatcher.dispatchButton("volume_down")
+                Log.i(TAG, "onAudio: volume down $prevVolume->$volume via [$engine]")
+            }
+        } else {
+            Log.i(TAG, "onAudio: initial state vol=$volume muted=$muted (no injection)")
+        }
         broadcast("Audio", "vol=$volume muted=$muted")
     }
 
