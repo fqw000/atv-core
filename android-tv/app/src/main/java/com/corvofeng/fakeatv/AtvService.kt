@@ -70,10 +70,12 @@ class AtvService : Service(), AtvNative.Callback {
     private var currentName: String? = null
     private var currentPin: Int = 1111
 
-    // v1.5.6: iPhone volume/mute arrive via MediaControlCommand(SetVolume) ->
-    // onAudio(), NOT via _hidC -> onButton(). Track state here so we can turn
-    // those changes into HTTP /key presses (24/25/164), the proven MiTV path.
-    // -1.0 means "no state yet" so the first callback only records, never injects.
+    // v1.5.7: onAudio() is a STATE ECHO from the system after we inject a key,
+    // not an independent input. v1.5.6 wrongly injected a second HTTP /key from
+    // here on every mute/volume change, doubling each press (164 twice = muted
+    // then immediately unmuted -> looked dead). All mute/volume input now goes
+    // through the single _hidC -> onButton() -> HTTP /key path. These fields only
+    // record state for the companion/UI echo; they never trigger injection.
     @Volatile
     private var lastAudioVolume: Double = -1.0
     @Volatile
@@ -382,33 +384,21 @@ class AtvService : Service(), AtvNative.Callback {
     }
 
     override fun onAudio(volume: Double, muted: Boolean) {
-        // v1.5.6: The Apple Remote sends volume/mute over MediaControlCommand
-        // (SetVolume), which reaches here via onAudio() -- it never goes through
-        // onButton()/KeyDispatcher. Before this fix the change only appeared in
-        // the live event log but no HTTP /key was sent, so the TV did nothing.
-        // Turn the state delta into the same keycodes the remote's curl test
-        // proved works: 24=VOLUME_UP, 25=VOLUME_DOWN, 164=VOLUME_MUTE.
-        val prevVolume = lastAudioVolume
-        val prevMuted = lastAudioMuted
+        // v1.5.7: STATE ECHO ONLY -- never inject here.
+        //
+        // v1.5.6 injected HTTP /key (24/25/164) from this callback on every
+        // mute/volume delta. But the physical remote buttons ALSO arrive as
+        // _hidC -> onButton() -> KeyDispatcher -> HTTP /key. So a single mute
+        // press produced TWO 164 presses: onButton muted the TV, the resulting
+        // system state change echoed back via onAudio(), which injected 164 a
+        // second time and immediately unmuted it. Net effect: no visible
+        // change -- exactly the "no response" symptom. Same for volume.
+        //
+        // Fix: all mute/volume injection now happens ONLY in onButton().
+        // onAudio() just records the state for the companion/UI echo.
         lastAudioVolume = volume
         lastAudioMuted = muted
-
-        if (prevVolume >= 0.0) {
-            if (muted != prevMuted) {
-                // Mute toggled -> VOLUME_MUTE (164). The TVRemoteIME handles
-                // this as a system-level mute, independent of focused window.
-                val engine = KeyDispatcher.dispatchButton("mute")
-                Log.i(TAG, "onAudio: mute $prevMuted->$muted via [$engine]")
-            } else if (volume > prevVolume + 0.0001) {
-                val engine = KeyDispatcher.dispatchButton("volume_up")
-                Log.i(TAG, "onAudio: volume up $prevVolume->$volume via [$engine]")
-            } else if (volume < prevVolume - 0.0001) {
-                val engine = KeyDispatcher.dispatchButton("volume_down")
-                Log.i(TAG, "onAudio: volume down $prevVolume->$volume via [$engine]")
-            }
-        } else {
-            Log.i(TAG, "onAudio: initial state vol=$volume muted=$muted (no injection)")
-        }
+        Log.i(TAG, "onAudio: state vol=$volume muted=$muted (no injection)")
         broadcast("Audio", "vol=$volume muted=$muted")
     }
 

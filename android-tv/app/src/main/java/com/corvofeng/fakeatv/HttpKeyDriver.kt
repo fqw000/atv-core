@@ -36,8 +36,12 @@ object HttpKeyDriver {
         "volume_down" to 25,    // VOLUME_DOWN
         "mute" to 164,          // VOLUME_MUTE
         "play_pause" to 85,     // MEDIA_PLAY_PAUSE
-        "channel_up" to 166,    // CHANNEL_UP   (iPhone remote CH▲)
-        "channel_down" to 167,  // CHANNEL_DOWN (iPhone remote CH▼)
+        // v1.5.7: MiTV4A remote UI has no dedicated volume +/- buttons. The
+        // unused CH▲/CH▼ buttons (_hidC 15/16 -> channel_up/down) are rebound
+        // to volume. 166/167 produced "Unhandled key" on MiTV; 24/25 are the
+        // curl-verified working volume keycodes.
+        "channel_up" to 24,     // CH▲ -> VOLUME_UP   (was 166, unhandled)
+        "channel_down" to 25,   // CH▼ -> VOLUME_DOWN (was 167, unhandled)
         "siri" to 84,           // SEARCH / VOICE_ASSIST
         "guide" to 172,         // GUIDE
         "power" to 26           // POWER
