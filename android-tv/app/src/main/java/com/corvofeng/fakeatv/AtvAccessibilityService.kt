@@ -97,10 +97,7 @@ class AtvAccessibilityService : AccessibilityService() {
         return when (lowerName) {
             "menu" -> performGlobalAction(GLOBAL_ACTION_BACK)
             "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
-            // v1.5.8: phone remote's power button (_hidC 19) is unused on MiTV4A
-            // (keycode 26 = no visible effect). Rebind it to "recent apps" so
-            // the user can open the task switcher and swipe apps away.
-            "power" -> openRecents()
+            "power" -> performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
             "select" -> {
                 val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
                     ?: findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
@@ -129,22 +126,6 @@ class AtvAccessibilityService : AccessibilityService() {
 
     fun handleButton(name: String) {
         sendKey(name)
-    }
-
-    /**
-     * v1.5.8: Open the system "recent apps" / task switcher via the standard
-     * accessibility global action. This is the only channel that works on
-     * MiTV4A: TVRemoteIME's InputConnection injection is bypassed by the
-     * system for APP_SWITCH(187), while GLOBAL_ACTION_RECENTS goes through
-     * AccessibilityManagerService and actually raises RecentsPanel.
-     */
-    fun openRecents(): Boolean = try {
-        val ok = performGlobalAction(GLOBAL_ACTION_RECENTS)
-        Log.i(TAG, "openRecents via GLOBAL_ACTION_RECENTS -> $ok")
-        ok
-    } catch (e: Exception) {
-        Log.w(TAG, "openRecents failed: ${e.message}")
-        false
     }
 
     private fun navigateDpad(focusType: Int, fallbackKeycode: String, swipeDx: Int, swipeDy: Int): Boolean {
