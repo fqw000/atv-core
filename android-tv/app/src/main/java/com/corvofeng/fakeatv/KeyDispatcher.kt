@@ -53,6 +53,23 @@ object KeyDispatcher {
                 menuBindingButton != "none" &&
                 menuBindingButton.equals(lowerName, ignoreCase = true)
 
+        // v1.5.8: The phone remote's power button (_hidC 19 -> "power") is
+        // rebound to "recent apps" (task switcher). Only the accessibility
+        // service can raise RecentsPanel on MiTV4A — HTTP /key code=26 does
+        // nothing and APP_SWITCH(187) is ignored via InputConnection. Route
+        // "power" straight to GLOBAL_ACTION_RECENTS regardless of the selected
+        // injection mode; fall back to normal dispatch only if the service is
+        // unavailable.
+        if (lowerName == "power" && !isMappedToMenu) {
+            val a11y = AtvAccessibilityService.instance
+            if (a11y != null && a11y.openRecents()) {
+                lastUsedEngine = "无障碍服务 (RECENTS)"
+                Log.i(TAG, "dispatchButton: power -> RECENTS via [$lastUsedEngine]")
+                return lastUsedEngine
+            }
+            Log.w(TAG, "power -> RECENTS failed (accessibility service not running), falling back")
+        }
+
         var executedEngine = "none"
 
         when (currentMode) {
