@@ -46,9 +46,14 @@
           server or drop the iPhone's TCP connection. The UI process only
           starts/stops it and observes broadcasts.
         -->
+        <!-- v1.5.9: removed android:process=":atv". Splitting AtvService into
+             its own process broke in-process access to AtvAccessibilityService.instance
+             (KeyDispatcher could never reach it -> power/RECENTS failed), and the
+             split never helped survival anyway: MiTV's "remove task" killed both
+             processes together (verified v1.5.5). All components now share one
+             process so the accessibility service and KeyDispatcher can cooperate. -->
         <service
             android:name=".AtvService"
-            android:process=":atv"
             android:enabled="true"
             android:exported="false"
             android:directBootAware="true"
