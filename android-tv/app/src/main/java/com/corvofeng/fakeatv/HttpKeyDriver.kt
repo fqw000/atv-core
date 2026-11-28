@@ -30,7 +30,10 @@ object HttpKeyDriver {
         "left" to 21,           // DPAD_LEFT
         "right" to 22,          // DPAD_RIGHT
         "select" to 23,         // DPAD_CENTER
-        "menu" to 82,           // MENU (v1.5.6: MiTV4A verified responsive; 4/BACK had no visible effect)
+        // v1.5.7: back button (_hidC 5) -> BACK, restored per user report that
+        // 82 made it behave as menu. The top-center menu button (_hidC 17) now
+        // carries MENU/82 below, so the two physical buttons are distinct.
+        "menu" to 4,            // BACK (was 82 in v1.5.6 - user reported wrong)
         "home" to 3,            // HOME
         "volume_up" to 24,      // VOLUME_UP
         "volume_down" to 25,    // VOLUME_DOWN
@@ -43,7 +46,10 @@ object HttpKeyDriver {
         "channel_up" to 24,     // CH▲ -> VOLUME_UP   (was 166, unhandled)
         "channel_down" to 25,   // CH▼ -> VOLUME_DOWN (was 167, unhandled)
         "siri" to 84,           // SEARCH / VOICE_ASSIST
-        "guide" to 172,         // GUIDE
+        // v1.5.7: the remote's top-center "menu" button arrives as _hidC 17
+        // (named "guide" in session.rs). Verified working code is 82 (MENU);
+        // 172 was Unhandled on MiTV4A.
+        "guide" to 82,          // top-center menu (_hidC 17) -> MENU
         "power" to 26           // POWER
     )
 
