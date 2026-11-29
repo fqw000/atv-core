@@ -2,6 +2,8 @@
 
 > [English Version](README.md) | **中文版本**
 
+> 🍴 **这是 MiTV4A 移植分支。** 上游仓库：[corvofeng/atv-core](https://github.com/corvofeng/atv-core)。本分支维护在 `mitv4a-stable`，Android 接收端已移植到小米电视 4A（MiTV4A，Android 6.0 / API 23）。改动详情见 [MiTV4A 分支改动](#mitv4a-分支改动)。
+
 **把 iPhone 里自带的「Apple TV 遥控器」，变成 Android 电视和 Mac 的遥控器。** 下拉控制中心、选中设备，即可直接操控——无需越狱、无需在手机上装 App、无需额外硬件。
 
 <!-- TODO: 把下面的图替换成 15–30 秒实机录屏：
@@ -33,6 +35,81 @@
 | Android TV / Google TV | [`FakeAtv-release.apk`](https://github.com/corvofeng/atv-core/releases/latest/download/FakeAtv-release.apk) |
 
 想自己编译？见[从源码构建](#从源码构建)。
+
+> **MiTV4A 分支用户：** 上表指向上游 Release。本分支的签名 APK 以 GitHub Actions artifact（`FakeAtv-mitv4a-APK`）形式发布在 `mitv4a-stable` 分支，见[编译与下载](#编译与下载)。
+
+---
+
+## MiTV4A 分支改动
+
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **21 个提交**，当前接收端版本为 **1.5.10**（versionCode 15）。
+
+### 编译与下载
+
+| | |
+| :--- | :--- |
+| 分支 | `mitv4a-stable` |
+| CI 工作流 | `.github/workflows/build-mitv4a.yml`，推送到 `mitv4a` / `mitv4a-stable` 时触发 |
+| 产物 | `FakeAtv-mitv4a-APK` → `FakeAtv-release-<版本>-mitv4a.apk` |
+| 签名 | 在 Actions 内执行 `zipalign` + `apksigner`（v1/v2/v3），证书 `CN=mitv4a-port` |
+| 必需 Secrets | `KEYSTORE_B64`、`KEYSTORE_PASS`、`KEY_ALIAS` |
+| 目标 ABI | API 23；`arm64-v8a`、`armeabi-v7a` |
+
+签名密钥**不在仓库中**，CI 从 `KEYSTORE_B64` 解码。因此安装包从工作流 artifact 获取，而非带标签的 GitHub Release。
+
+### 具体改动
+
+**1. Android 6.0 / API 23 兼容**
+- 移除在 API 23 上崩溃的 `getifaddrs` native 符号和 `java.util.Base64`（API 26+）调用。
+- 修复 mDNS 发现（`ifreq` ABI 长度）、iPhone 配对（稳定密钥 + Apple OPACK 整数编码）；移除导致 CI 502 的阿里云 Maven 镜像。
+- v1.5.9 移除 `android:process=":atv"`：进程拆分从未阻止 MiTV 的「移除任务」杀掉应用，反而导致进程内无法访问 `AtvAccessibilityService.instance`（静态变量不跨进程）。
+
+**2. 按键分发：HTTP 优先、单进程**
+- 主通道改为 `TVRemoteIME` 的 `127.0.0.1:9978/key`（`code=<Android keycode>`），优先于 ADB。早期 ADB 探测在 JNI 回调线程同步执行，当 `adb logcat` 正在推流时会阻塞全部按键分发。
+- ADB 通道保留用于光标手势和兜底；握手 ANR 已修复（有界超时），密钥对改从 `/data/local/tmp/fakeatv-adb/` 读取。
+- 所有组件运行在同一进程；配置面板改为 `MainActivity` 内嵌视图而非独立窗口（修复弹窗失焦、只有 Home 键能关闭的问题）。
+
+**3. 按键映射（MiTV4A 实测）**
+
+所有按键走同一条路径：`_hidC → on_button → KeyDispatcher → HttpKeyDriver.KEY_MAP → POST /key code=<code>`。最终映射：
+
+| 物理按键 | `_hidC` | 内部名称 | 发送 code | 备注 |
+| :--- | :--- | :--- | :--- | :--- |
+| 方向键 ↑ ↓ ← → | 1–4 | up/down/left/right | 19/20/21/22 | 已验证 |
+| 返回键 | 5 | menu | 4 | v1.5.7 从 82 改回 |
+| 确认 / 触控板轻点 | 6 | select | 23 | 已验证 |
+| TV / Home | 7 | home | 3 | 已验证 |
+| Siri | 10 | siri | 84 | 该遥控器无此实体键 |
+| 播放/暂停 | 14 | play_pause | 85 | 常被 `menuBindingButton` 配置覆盖 |
+| CH▲ / CH▼（借作音量 +/−） | 15 / 16 | channel_up/down | 24 / 25 | 原 166/167 在 MiTV 上 Unhandled |
+| 顶部中央 Menu | 17 | guide | 82 | 原 172 在 MiTV 上 Unhandled |
+| 静音 | 18 | mute | 164 | 已验证 |
+| 电源 | 19 | power | 26 | 在 MiTV4A 上无可见效果 |
+
+- **v1.5.7 静音修复**：`onAudio()` 是状态回显，不是输入。v1.5.6 在 `on_button` 已发出 `164` 后又从 `onAudio` 回调二次注入，导致静音开了立刻关。现已移除 `onAudio()` 中的全部注入逻辑。
+
+**4. 已知限制（实测结论，非推断）**
+- TVRemoteIME 通过 `InputConnection.sendKeyEvent()` 注入，绕过 `PhoneWindowManager.interceptKeyTq`。系统层处理的按键（`APP_SWITCH` 187、HOME 长按）和 SystemUI 的 RecentsPanel 均不响应——只有红外 / 真实输入可用。因此 v1.5.8–v1.5.9 的 power→RECENTS 映射已在 v1.5.10 移除。
+- 该通道无法产生系统级 `repeatCount`，所以 curl + 时间间隔模拟不出长按或双击手势。
+- 基础按键**刻意不依赖无障碍服务**——该服务不稳定，且开机无法可靠自启。
+
+### 版本历史（分支）
+
+| 版本 | commit | 摘要 |
+| :--- | :--- | :--- |
+| v1.4.0 | `8c0d921` | mDNS 发现 + logcat 诊断 |
+| v1.5.0 | `f63242c` | 配对修复：稳定密钥、Apple OPACK 整数 |
+| v1.5.1 | `d73eb46` | 干净的 1.5 基底 + 5 个按键静态映射 |
+| v1.5.2 | `83f8c10` | HTTP 优先分发，避免 ADB 探测阻塞 JNI 回调 |
+| v1.5.3 | `23f7386` | ADB 握手 ANR 修复；复用 PC 已授权密钥对 |
+| v1.5.4 | `b2ab935` | 从 `/data/local/tmp` 读取 ADB 密钥对 |
+| v1.5.5 | `1b6a9a7` | 隔离 `:atv` 进程 + 内嵌配置面板（进程拆分后续回退） |
+| — | `59782cb` | CI 内使用 release keystore 签名 |
+| v1.5.6 | `f73b22e` | 从 `onAudio` 注入音量/静音（已被取代） |
+| v1.5.7 | `d571898`, `87fedaf` | 修复静音双重注入；CH±→24/25；顶部 Menu→82、返回→4 |
+| v1.5.8 | `2d264b9` | power→RECENTS（v1.5.10 已移除） |
+| v1.5.9 | `fa05fda` | AtvService 合并回主进程 |
+| v1.5.10 | `2f2c9e1` | 移除 power→RECENTS；最终稳定版本 |
 
 ---
 

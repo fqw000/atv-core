@@ -2,6 +2,8 @@
 
 > **English Version** | [中文版本](README_zh.md)
 
+> 🍴 **This is the MiTV4A fork.** Upstream: [corvofeng/atv-core](https://github.com/corvofeng/atv-core). Maintained on branch `mitv4a-stable`; the Android receiver is retargeted to Xiaomi MiTV 4A (Android 6.0 / API 23). See [MiTV4A fork changes](#mitv4a-fork-changes).
+
 **Turn the Apple TV Remote that's already built into your iPhone into a controller for Android TV and Mac.** Pull down Control Center, pick your device, and start navigating — no jailbreak, no third-party app, no extra hardware.
 
 <!-- TODO: replace the image below with a 15–30s screen recording:
@@ -33,6 +35,81 @@ Prebuilt binaries are attached to the [latest release](https://github.com/corvof
 | Android TV / Google TV | [`FakeAtv-release.apk`](https://github.com/corvofeng/atv-core/releases/latest/download/FakeAtv-release.apk) |
 
 Prefer to build it yourself? See [Build from source](#build-from-source).
+
+> **MiTV4A fork users:** the upstream table above points to upstream releases. This fork publishes signed APKs as GitHub Actions artifacts (`FakeAtv-mitv4a-APK`) on the `mitv4a-stable` branch — see [Build & download (fork)](#build--download-fork).
+
+---
+
+## MiTV4A fork changes
+
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **21 commits** on top of upstream `main`; current receiver version is **1.5.10** (versionCode 15).
+
+### Build & download (fork)
+
+| | |
+| :--- | :--- |
+| Branch | `mitv4a-stable` |
+| CI workflow | `.github/workflows/build-mitv4a.yml` — triggers on push to `mitv4a` / `mitv4a-stable` |
+| Artifact | `FakeAtv-mitv4a-APK` → `FakeAtv-release-<version>-mitv4a.apk` |
+| Signing | In-Actions `zipalign` + `apksigner` (v1/v2/v3), certificate `CN=mitv4a-port` |
+| Required secrets | `KEYSTORE_B64`, `KEYSTORE_PASS`, `KEY_ALIAS` |
+| Target ABI | API 23; `arm64-v8a`, `armeabi-v7a` |
+
+The signing key is **not** in the repository; CI decodes it from `KEYSTORE_B64`. Releases are therefore taken from the workflow artifact rather than a tagged GitHub Release.
+
+### What changed
+
+**1. Android 6.0 / API 23 compatibility**
+- Removed `getifaddrs` native symbol and `java.util.Base64` usage (API 26+) that crashed on API 23.
+- Fixed mDNS discovery (`ifreq` ABI size), iPhone pairing (stable key + Apple OPACK integer encoding), and dropped Aliyun Maven mirrors that caused CI 502 errors.
+- Dropped `android:process=":atv"` in v1.5.9: the split never prevented MiTV's "remove task" from killing the app, while breaking in-process access to `AtvAccessibilityService.instance` (static fields do not cross processes).
+
+**2. Button dispatch: HTTP-first, single process**
+- Primary channel is now `TVRemoteIME` at `127.0.0.1:9978/key` (`code=<Android keycode>`), tried before ADB. The earlier ADB probe ran synchronously on the JNI callback thread and could block all button dispatch while a `adb logcat` stream was active.
+- ADB path retained for cursor gestures and as fallback; handshake ANR fixed with bounded timeouts and keypair read from `/data/local/tmp/fakeatv-adb/`.
+- All components share one process; configuration sheets are embedded views inside `MainActivity` instead of separate windows (fixes focus loss where only Home could dismiss them).
+
+**3. Key map (MiTV4A-measured)**
+
+Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDriver.KEY_MAP → POST /key code=<code>`. Final mapping:
+
+| Physical control | `_hidC` | Internal name | Code sent | Note |
+| :--- | :--- | :--- | :--- | :--- |
+| D-pad ↑ ↓ ← → | 1–4 | up/down/left/right | 19/20/21/22 | Verified |
+| Back | 5 | menu | 4 | Restored from 82 in v1.5.7 |
+| Select / touchpad tap | 6 | select | 23 | Verified |
+| TV / Home | 7 | home | 3 | Verified |
+| Siri | 10 | siri | 84 | No physical key on this remote |
+| Play/Pause | 14 | play_pause | 85 | Often overridden by the `menuBindingButton` config |
+| CH▲ / CH▼ (mapped to volume +/−) | 15 / 16 | channel_up/down | 24 / 25 | Original 166/167 are Unhandled on MiTV |
+| Top-center Menu | 17 | guide | 82 | Original 172 is Unhandled on MiTV |
+| Mute | 18 | mute | 164 | Verified |
+| Power | 19 | power | 26 | No visible effect on MiTV4A |
+
+- **v1.5.7 mute fix:** `onAudio()` is a state echo, not an input. v1.5.6 re-injected `164` from the `onAudio` callback after `on_button` had already sent it, toggling mute on then immediately off. All injection was removed from `onAudio()`.
+
+**4. Known limitations (measured, not inferred)**
+- TVRemoteIME injects via `InputConnection.sendKeyEvent()`, which bypasses `PhoneWindowManager.interceptKeyTq`. Keys handled at the system layer (`APP_SWITCH` 187, HOME long-press) and SystemUI's RecentsPanel do **not** respond — only infrared / real input does. A temporary power→RECENTS mapping (v1.5.8–v1.5.9) was removed in v1.5.10 for this reason.
+- System-level `repeatCount` cannot be produced through this channel, so curl + timing cannot emulate long-press or double-tap gestures.
+- Base keys deliberately do **not** depend on the Accessibility Service — it is unreliable and does not reliably auto-start at boot.
+
+### Version history (fork)
+
+| Version | commit | Summary |
+| :--- | :--- | :--- |
+| v1.4.0 | `8c0d921` | mDNS discovery + logcat diagnostics |
+| v1.5.0 | `f63242c` | Pairing fix: stable key, Apple OPACK ints |
+| v1.5.1 | `d73eb46` | Clean 1.5 base + static mappings for 5 keys |
+| v1.5.2 | `83f8c10` | HTTP-first dispatch to avoid ADB probe blocking JNI callback |
+| v1.5.3 | `23f7386` | ADB handshake ANR fix; PC-authorized keypair |
+| v1.5.4 | `b2ab935` | Read ADB keypair from `/data/local/tmp` |
+| v1.5.5 | `1b6a9a7` | Isolated `:atv` process + in-activity config sheet (process split later reverted) |
+| — | `59782cb` | Sign APK inside CI with release keystore |
+| v1.5.6 | `f73b22e` | Inject volume/mute from `onAudio` (superseded) |
+| v1.5.7 | `d571898`, `87fedaf` | Fix mute double-injection; CH±→24/25; top-center Menu→82, Back→4 |
+| v1.5.8 | `2d264b9` | Power→RECENTS (removed in v1.5.10) |
+| v1.5.9 | `fa05fda` | Merge AtvService back into main process |
+| v1.5.10 | `2f2c9e1` | Remove power→RECENTS; final stable build |
 
 ---
 
