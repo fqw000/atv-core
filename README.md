@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **25 commits** on top of upstream `main`; current receiver version is **1.5.14** (versionCode 19).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **27 commits** on top of upstream `main`; current receiver version is **1.5.16** (versionCode 21).
 
 ### Build & download (fork)
 
@@ -103,7 +103,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 - The dadb session used by `LocalAdbDriver` cannot complete AUTH on MiTV4A (2500 ms handshake timeout), and TVRemoteIME's IME channel cannot reach the system window; neither can deliver `input keyevent 187`. v1.5.13 restores the v1.5.9 approach: in AUTO mode, `power` calls `AtvAccessibilityService.openRecents()` (`GLOBAL_ACTION_RECENTS`) when the service is enabled, falling back to HTTP `code=26` otherwise. The accessibility dependency applies **only to the power key**; base keys remain HTTP-first.
 
 **7. Conditional in-panel navigation (v1.5.14)**
-- Inside the RecentsPanel, HTTP `/key` events never reach the SystemUI window and the local ADB session is unusable. v1.5.14 adds a **conditional branch only**: when the panel is detected in the foreground (`com.xiaomi.mitv.systemui` window exposing `recents_root` / `recents_container`), navigation keys (up/down/left/right/select/guide/menu) are routed to `AtvAccessibilityService.navigateRecents()` using `focusSearch` + `ACTION_FOCUS` / `ACTION_CLICK`, with `GLOBAL_ACTION_BACK` for menu. Outside the panel, the HTTP-first chain is byte-for-byte unchanged; the global injection mode is never switched, so the earlier "A11Y mode swallows every key" regression cannot recur. A failed focus move returns false and falls through to the original chain. No `input keyevent` retry is used in this branch, because the app UID lacks `INJECT_EVENTS`.
+- Inside the RecentsPanel, HTTP `/key` events never reach the SystemUI window and the local ADB session is unusable. v1.5.14 adds a **conditional branch only**: when the panel is detected in the foreground, navigation keys (up/down/left/right/select/guide/menu/home) are routed to `AtvAccessibilityService.navigateRecents()` using `focusSearch` + `ACTION_FOCUS` / `ACTION_CLICK`, `GLOBAL_ACTION_BACK` for menu, and `GLOBAL_ACTION_HOME` for home. v1.5.15 relaxes detection to accept either a recents node or a `systemui`/`recents` package match in any root, because MiTV4A exposes the panel focus to accessibility differently across ROM states. Outside the panel, the HTTP-first chain is byte-for-byte unchanged; the global injection mode is never switched, so the earlier "A11Y mode swallows every key" regression cannot recur. A failed focus move returns false and falls through to the original chain. No `input keyevent` retry is used in this branch, because the app UID lacks `INJECT_EVENTS`. Measured on MiTV4A (v1.5.15): direction/select/back/power inside the panel all work; home initially still used HTTP `code=3` (which cannot dismiss the SystemUI overlay), fixed in v1.5.16.
 
 ### Version history (fork)
 
@@ -126,6 +126,8 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.12 | `caa65fa` | Add exported wake service so Starter can keep AtvService alive |
 | v1.5.13 | `fae8014` | Restore power→RecentsPanel via accessibility |
 | v1.5.14 | `88c7688` | Conditional a11y focus navigation inside RecentsPanel |
+| v1.5.15 | `376d9c4` | Relax panel detection to accept either recents node or package match |
+| v1.5.16 | `fc5dfb7` | Route panel HOME via `GLOBAL_ACTION_HOME` so the SystemUI overlay is dismissed |
 
 ---
 
