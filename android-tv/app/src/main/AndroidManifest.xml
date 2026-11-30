@@ -59,6 +59,13 @@
             android:directBootAware="true"
             android:foregroundServiceType="connectedDevice" />
 
+        <!-- v1.5.12: exported, permission-free wake bridge for Starter keep-alive.
+             No intent-filter: Starter starts it by explicit ComponentName. -->
+        <service
+            android:name=".StarterWakeService"
+            android:enabled="true"
+            android:exported="true" />
+
         <service
             android:name=".AtvAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
