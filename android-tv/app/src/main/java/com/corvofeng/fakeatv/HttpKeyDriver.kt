@@ -104,6 +104,14 @@ object HttpKeyDriver {
         return if (isMappedToMenu) CODE_MENU else KEY_MAP[lower]
     }
 
+    /**
+     * v1.5.19: send a raw Android keycode through the verified TVRemoteIME
+     * /key channel. Used by GestureController for the long-press select ->
+     * context-menu action, where the button-name mapping and the optional
+     * menu rebinding must be bypassed (the target code is fixed at 82).
+     */
+    fun sendRawCode(code: Int): Boolean = postKey(code)
+
     private fun postKey(code: Int): Boolean {
         var conn: HttpURLConnection? = null
         return try {

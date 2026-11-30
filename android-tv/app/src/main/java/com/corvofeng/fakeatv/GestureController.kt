@@ -23,10 +23,17 @@ import java.util.concurrent.TimeUnit
  *     Requires the accessibility service to be enabled; MiTV4A's ROM can turn
  *     it off, and when disabled the action returns false and the press falls
  *     through to the unchanged single-press path.
+ *  3. Long-press SELECT (v1.5.19): holding the DPAD_CENTER / OK key for
+ *     [SELECT_LONG_PRESS_MS] fires Android MENU (keycode 82), which on MiTV4A
+ *     opens the same app context menu (Move / App info / Uninstall ...) that a
+ *     system-level long-press would. Measured 2026-12-01: TVRemoteIME's IME
+ *     sendKeyEvent cannot trigger the system long-press recognizer, but a
+ *     plain POST /key?code=82 reproduces the menu exactly. The trailing
+ *     on_button("select") is consumed so the menu item is not selected.
  *
  * Design constraints:
- *  - Short taps are byte-for-byte unchanged: the repeat timer is cancelled on
- *    UP long before [REPEAT_DELAY_MS] elapses, and the normal on_button -> HTTP
+ *  - Short taps are byte-for-byte unchanged: every timer is cancelled on UP
+ *    long before its threshold elapses, and the normal on_button -> HTTP
  *    dispatch still produces exactly one key press.
  *  - No existing key mapping is modified. Repeats call the same
  *    KeyDispatcher.dispatchButton() path, so menu rebinding still applies.
@@ -41,6 +48,13 @@ object GestureController {
     private const val REPEAT_INTERVAL_MS = 160L
     private const val MAX_REPEAT_COUNT = 100
     private const val DOUBLE_TAP_WINDOW_MS = 320L
+
+    // v1.5.19: long-press SELECT -> Android MENU (82). Hold-to-popup, matching
+    // MiTV4A's native ~500 ms context-menu gesture; 400 ms gives a snappy feel
+    // while staying far above an accidental extended tap.
+    private const val SELECT_LONG_PRESS_MS = 400L
+    private const val CODE_MENU = 82
+    private const val HID_SELECT = 6
 
     // hidC -> button name, limited to keys with a measured sustained DOWN edge.
     // Mirrors hid_command_name() in session.rs (1..19). D-pad hidC 1..4 are
@@ -59,6 +73,16 @@ object GestureController {
 
     @Volatile
     private var lastHomeUpMs = 0L
+
+    // v1.5.19: select long-press state. [selectLongPressFired] is set when the
+    // hold threshold elapses and the MENU code has been sent; [consumeSelectUp]
+    // is armed on the following UP so AtvService can drop that one on_button.
+    @Volatile
+    private var selectLongPressFired = false
+    @Volatile
+    private var consumeSelectUp = false
+    @Volatile
+    private var selectTimer: ScheduledFuture<*>? = null
 
     private class RepeatTask(val name: String) {
         @Volatile var future: ScheduledFuture<*>? = null
@@ -79,11 +103,69 @@ object GestureController {
         val content = json.optJSONObject("_c") ?: return
         val hid = content.optInt("_hidC", -1)
         val state = content.optInt("_hBtS", -1)
+
+        // v1.5.19: SELECT (hidC 6) uses a separate long-press state machine.
+        if (hid == HID_SELECT) {
+            when (state) {
+                1 -> startSelectLongPress()
+                2 -> stopSelectLongPress()
+            }
+            return
+        }
+
         val name = HID_TO_NAME[hid] ?: return
         when (state) {
             1 -> startRepeat(name)
             2 -> stopRepeat(name)
         }
+    }
+
+    private fun startSelectLongPress() {
+        // A previous UP should have already been consumed by onButton; clear it
+        // defensively so a missed callback cannot suppress the next short tap.
+        consumeSelectUp = false
+        selectLongPressFired = false
+        selectTimer?.cancel(false)
+        try {
+            selectTimer = executor.schedule({
+                selectLongPressFired = true
+                val ok = HttpKeyDriver.sendRawCode(CODE_MENU)
+                Log.i(TAG, "SELECT long-press fired -> MENU(82) httpOk=$ok")
+            }, SELECT_LONG_PRESS_MS, TimeUnit.MILLISECONDS)
+        } catch (e: Exception) {
+            selectTimer = null
+            Log.w(TAG, "SELECT long-press schedule failed: ${e.message}")
+        }
+    }
+
+    private fun stopSelectLongPress() {
+        val timer = selectTimer
+        selectTimer = null
+        // Decide by the fired flag, not timer.isDone: the scheduled lambda may
+        // be mid-execution at the threshold boundary. If it has not fired yet,
+        // this is a short tap and the timer must be cancelled.
+        if (!selectLongPressFired) {
+            timer?.cancel(false)
+            return
+        }
+        // Threshold already elapsed and MENU was sent. Arm suppression of the
+        // trailing on_button("select") that Rust emits on this same UP edge.
+        consumeSelectUp = true
+        selectLongPressFired = false
+        Log.i(TAG, "SELECT long-press released; arm consumeSelectUp")
+    }
+
+    /**
+     * v1.5.19: called from AtvService.onButton for the SELECT key only.
+     * Returns true when the press was consumed by the long-press MENU and must
+     * NOT be dispatched as DPAD_CENTER (which would activate the focused menu
+     * item). Single taps return false and follow the unchanged path.
+     */
+    fun consumeSelectPress(): Boolean {
+        if (!consumeSelectUp) return false
+        consumeSelectUp = false
+        Log.i(TAG, "SELECT press consumed by long-press MENU")
+        return true
     }
 
     private fun startRepeat(name: String) {
@@ -139,6 +221,10 @@ object GestureController {
 
     fun cancelAll() {
         active.keys.toList().forEach(::stopRepeat)
+        selectTimer?.cancel(false)
+        selectTimer = null
+        selectLongPressFired = false
+        consumeSelectUp = false
         lastHomeUpMs = 0L
     }
 }

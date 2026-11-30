@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **29 commits** on top of upstream `main`; current receiver version is **1.5.18** (versionCode 23).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **30 commits** on top of upstream `main`; current receiver version is **1.5.19** (versionCode 24).
 
 ### Build & download (fork)
 
@@ -111,6 +111,13 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 - HOME double-tap: two HOME UPs within 320 ms call `AtvAccessibilityService.openRecents()` (`GLOBAL_ACTION_RECENTS`) and consume the second press; single HOME still sends HTTP `code=3`. Verified on MiTV4A after re-enabling the accessibility service (which the ROM can disable on its own). If the service is off, the action returns false and the press falls through to the unchanged single-press path. This uses the same verified path as the power key; base keys remain HTTP-first and no global injection mode is switched.
 - Both gestures live entirely in Kotlin (`GestureController.kt`); no Rust / `.so` change, so the CI-built native library is unchanged.
 
+**9. Long-press SELECT opens the MiTV context menu (v1.5.19)**
+- Holding the SELECT / DPAD_CENTER / OK key (`_hidC:6`) for 400 ms fires Android MENU (`code=82`) through TVRemoteIME, opening the identical context menu that a system-level long-press produces on MiTV4A (Move / Move to folder / Hide from home / App info / Open on boot / Uninstall). The DOWN edge comes from the raw `_hidC` ControlMessage (`_hBtS:1`) already delivered to `AtvService.onEvent`. Because `handle_control` emits `ControlMessage` before `handle_hid_command` emits `on_button`, the UP edge arms a one-shot suppression: the trailing `on_button("select")` is consumed in `AtvService.onButton` so it cannot activate the focused menu item. Short taps never reach the 400 ms threshold, are never suppressed, and dispatch as DPAD_CENTER (`code=23`) exactly as before.
+- Why not a true system long-press: decompiling `com.android.tvremoteime` shows the HTTP server exposes `/key` (down+up), `/keydown` (ACTION_DOWN only), and `/keyup` (ACTION_UP only). All three inject through `InputConnection.sendKeyEvent()`, which never reaches the WindowManager long-press recognizer — holding `/keydown` for 1.2 s or repeating it 12x did not open the menu. A plain `POST /key?code=82`, however, reproduces the menu exactly (three runs, identical screenshots). No ADB, accessibility, or root is involved.
+- Scope: SELECT only. The play/pause key (`_hidC:14`, `play_pause`) retains its standard `KEYCODE_MEDIA_PLAY_PAUSE` (85) mapping and is unaffected; it is only rewritten to MENU if the user explicitly configures `menuBindingButton=play_pause`. D-pad long-press remains impossible (firmware emits no sustained DOWN, see section 8).
+- Play/pause default restored: a one-shot migration (`DeviceInfo.migrateLegacyMenuBinding`) clears the legacy `play_pause`→MENU binding that older builds shipped, so the play/pause key now performs its native play/pause out of the box. The migration runs once and never overrides a binding the user later sets through the in-app "设置 Menu 键" chooser.
+- Fork identity in UI: the main page now shows an orange badge "MiTV4A 移植版 <version> by wangqifei.eu.org" with the live version name, so the port is clearly distinguishable from upstream.
+
 ### Version history (fork)
 
 | Version | commit | Summary |
@@ -136,6 +143,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.16 | `fc5dfb7` | Route panel HOME via `GLOBAL_ACTION_HOME` so the SystemUI overlay is dismissed |
 | v1.5.17 | `afcbb1f` | IR-style auto-repeat for direction/volume keys; double-tap HOME opens RecentsPanel |
 | v1.5.18 | `ffa2c58` | Restrict auto-repeat to volume keys (D-pad lacks sustained DOWN); document double-tap HOME |
+| v1.5.19 | `pending` | Long-press SELECT fires MENU(82) context menu; short tap unchanged |
 
 ---
 

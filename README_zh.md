@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **29 个提交**，当前接收端版本为 **1.5.18**（versionCode 23）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **30 个提交**，当前接收端版本为 **1.5.19**（versionCode 24）。
 
 ### 编译与下载
 
@@ -111,6 +111,13 @@
 - HOME 双击：320 ms 内两次 HOME 抬起调用 `AtvAccessibilityService.openRecents()`（`GLOBAL_ACTION_RECENTS`）并消费第二次按键；单击 HOME 仍发 HTTP `code=3`。重新开启无障碍服务后已在 MiTV4A 上验证成功（该服务可能被 ROM 自行关闭）。服务关闭时该动作返回 false，回退到原有的单击路径。这与电源键复用同一条已验证路径，基础键仍 HTTP 优先，不切换全局注入模式。
 - 两个手势全部在 Kotlin 层实现（`GestureController.kt`）；不改 Rust / `.so`，CI 产出的 native 库不受影响。
 
+**9. 长按确定键弹出 MiTV 上下文菜单（v1.5.19）**
+- 按住确定键 / DPAD_CENTER / OK（`_hidC:6`）400 ms 后，经 TVRemoteIME 发送 Android MENU（`code=82`），弹出与系统级长按完全相同的上下文菜单（移动 / 移到文件夹 / 从主屏幕隐藏 / 应用信息 / 开机时打开 / 卸载）。按下边沿取自已送达 `AtvService.onEvent` 的原始 `_hidC` 消息（`_hBtS:1`）。由于 `handle_control` 先发 `ControlMessage`、再由 `handle_hid_command` 发 `on_button`，抬起边沿会武装一个一次性抑制：紧随其后的 `on_button("select")` 在 `AtvService.onButton` 中被消费，避免误选菜单中当前高亮的项。短按不会达到 400 ms 阈值、不会被抑制，仍照常分发为 DPAD_CENTER（`code=23`），行为完全不变。
+- 为何不用真正的系统长按：反编译 `com.android.tvremoteime` 发现 HTTP 服务暴露 `/key`（down+up）、`/keydown`（仅 ACTION_DOWN）、`/keyup`（仅 ACTION_UP）三个端点，但三者都经 `InputConnection.sendKeyEvent()` 注入，永远到不了 WindowManager 的长按判定器——保持 `/keydown` 1.2 秒或连续 12 次均无法弹出菜单。而普通 `POST /key?code=82` 能精确复现该菜单（三次截图哈希一致）。全程不涉及 ADB、无障碍或 root。
+- 范围：仅确定键。播放/暂停键（`_hidC:14`，`play_pause`）保持标准 `KEYCODE_MEDIA_PLAY_PAUSE`（85）映射，不受影响；只有在用户显式把 `menuBindingButton=play_pause` 时才会改发 MENU。方向键长按仍不可行（固件不产生持续 DOWN，见第 8 节）。
+- 播放暂停键恢复原本功能：一次性迁移（`DeviceInfo.migrateLegacyMenuBinding`）清除旧版本遗留的 `play_pause`→MENU 绑定，开箱即恢复原生播放/暂停。迁移只执行一次，且不会覆盖用户之后在 App 内"设置 Menu 键"中自行设定的映射。
+- 页面标注移植版：主界面新增橙色标识"MiTV4A 移植版 <版本号> by wangqifei.eu.org"，与上游原版明确区分。
+
 ### 版本历史（分支）
 
 | 版本 | commit | 摘要 |
@@ -136,6 +143,7 @@
 | v1.5.16 | `fc5dfb7` | 面板内 HOME 改走 `GLOBAL_ACTION_HOME` 以收起 SystemUI 覆盖层 |
 | v1.5.17 | `afcbb1f` | 方向键/音量键红外式长按重复；双击 HOME 打开后台面板 |
 | v1.5.18 | `ffa2c58` | 长按重复仅限音量键（方向键无持续 DOWN）；记录双击 HOME 验证结果 |
+| v1.5.19 | `pending` | 长按确定键弹出上下文菜单；App 页面标注移植版；播放暂停键恢复原本功能 |
 
 ---
 

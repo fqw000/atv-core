@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvStatus: TextView
+    private lateinit var tvForkBadge: TextView
     private lateinit var tvIp: TextView
     private lateinit var tvPin: TextView
     private lateinit var tvAccessibility: TextView
@@ -66,6 +67,8 @@ class MainActivity : AppCompatActivity() {
         KeyDispatcher.init(this)
 
         tvStatus = findViewById(R.id.tvStatus)
+        tvForkBadge = findViewById(R.id.tvForkBadge)
+        tvForkBadge.text = "MiTV4A 移植版 ${getVersionName()} by wangqifei.eu.org"
         tvIp = findViewById(R.id.tvIp)
         tvPin = findViewById(R.id.tvPin)
         tvAccessibility = findViewById(R.id.tvAccessibility)
@@ -399,5 +402,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun getWifiIpAddress(): String {
         return DeviceInfo.getLocalIpAddress(this) ?: "Unknown"
+    }
+
+    private fun getVersionName(): String {
+        return try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+        } catch (_: Exception) {
+            "unknown"
+        }
     }
 }

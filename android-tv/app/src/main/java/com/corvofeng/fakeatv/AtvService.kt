@@ -378,6 +378,15 @@ class AtvService : Service(), AtvNative.Callback {
             return
         }
 
+        // v1.5.19: long-press SELECT already fired Android MENU (82) and popped
+        // the context menu on the DOWN edge. The trailing UP still produces an
+        // on_button("select"); consume it here so it does not activate the
+        // focused menu item (e.g. "Move"). Short taps are never consumed.
+        if (lowerName == "select" && GestureController.consumeSelectPress()) {
+            broadcast("Button", "select 长按 [菜单已弹出]")
+            return
+        }
+
         val isMapped = KeyDispatcher.menuBindingButton.isNotBlank() &&
                 KeyDispatcher.menuBindingButton != "none" &&
                 KeyDispatcher.menuBindingButton.equals(lowerName, ignoreCase = true)

@@ -15,6 +15,9 @@ object DeviceInfo {
     const val PREF_INJECTION_MODE = "injection_mode"
     const val PREF_HTTP_HOST = "http_key_host"
     const val PREF_HTTP_PORT = "http_key_port"
+    // v1.5.19: one-shot migration flag. Old builds shipped with play_pause
+    // rebound to Android MENU by default; restore its native PLAY/PAUSE (85).
+    private const val PREF_MENU_BINDING_MIGRATED_1519 = "menu_binding_migrated_1519"
 
     fun getPrefs(context: Context): SharedPreferences {
         val storageContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !context.isDeviceProtectedStorage) {
@@ -30,11 +33,29 @@ object DeviceInfo {
     }
 
     fun getMenuButtonBinding(context: Context): String {
+        migrateLegacyMenuBinding(context)
         return getPrefs(context).getString(PREF_MENU_BUTTON_BINDING, "none") ?: "none"
     }
 
     fun setMenuButtonBinding(context: Context, buttonName: String) {
         getPrefs(context).edit().putString(PREF_MENU_BUTTON_BINDING, buttonName.lowercase()).apply()
+    }
+
+    /**
+     * v1.5.19: clear the legacy default that rebound the play/pause key to
+     * Android MENU, restoring its native KEYCODE_MEDIA_PLAY_PAUSE (85).
+     * Runs exactly once per install; a user who re-binds play/pause later via
+     * the in-app "设置 Menu 键" chooser is never touched again.
+     */
+    private fun migrateLegacyMenuBinding(context: Context) {
+        val prefs = getPrefs(context)
+        if (prefs.getBoolean(PREF_MENU_BINDING_MIGRATED_1519, false)) return
+        val current = (prefs.getString(PREF_MENU_BUTTON_BINDING, "none") ?: "none").lowercase()
+        val editor = prefs.edit().putBoolean(PREF_MENU_BINDING_MIGRATED_1519, true)
+        if (current == "play_pause") {
+            editor.putString(PREF_MENU_BUTTON_BINDING, "none")
+        }
+        editor.apply()
     }
 
     fun getInjectionMode(context: Context): String {

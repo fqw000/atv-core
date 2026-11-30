@@ -29,6 +29,18 @@
             android:textColor="#B0BEC5"
             android:textSize="15sp" />
 
+        <TextView
+            android:id="@+id/tvForkBadge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="#4E342E"
+            android:padding="12dp"
+            android:text="MiTV4A 移植版 by wangqifei.eu.org"
+            android:textColor="#FFCC80"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
