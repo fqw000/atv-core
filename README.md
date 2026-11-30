@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **28 commits** on top of upstream `main`; current receiver version is **1.5.17** (versionCode 22).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **29 commits** on top of upstream `main`; current receiver version is **1.5.18** (versionCode 23).
 
 ### Build & download (fork)
 
@@ -105,9 +105,10 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 **7. Conditional in-panel navigation (v1.5.14)**
 - Inside the RecentsPanel, HTTP `/key` events never reach the SystemUI window and the local ADB session is unusable. v1.5.14 adds a **conditional branch only**: when the panel is detected in the foreground, navigation keys (up/down/left/right/select/guide/menu/home) are routed to `AtvAccessibilityService.navigateRecents()` using `focusSearch` + `ACTION_FOCUS` / `ACTION_CLICK`, `GLOBAL_ACTION_BACK` for menu, and `GLOBAL_ACTION_HOME` for home. v1.5.15 relaxes detection to accept either a recents node or a `systemui`/`recents` package match in any root, because MiTV4A exposes the panel focus to accessibility differently across ROM states. Outside the panel, the HTTP-first chain is byte-for-byte unchanged; the global injection mode is never switched, so the earlier "A11Y mode swallows every key" regression cannot recur. A failed focus move returns false and falls through to the original chain. No `input keyevent` retry is used in this branch, because the app UID lacks `INJECT_EVENTS`. Measured on MiTV4A (v1.5.15): direction/select/back/power inside the panel all work; home initially still used HTTP `code=3` (which cannot dismiss the SystemUI overlay), fixed in v1.5.16.
 
-**8. IR-style auto-repeat and HOME double-tap (v1.5.17)**
-- Auto-repeat: holding a direction key (`up`/`down`/`left`/`right`) or a volume key (`volume_up`/`volume_down`, plus `channel_up`/`channel_down` which are rebound to volume) repeats that same command at an IR-handset cadence — first repeat after 400 ms, then every 110 ms (160 ms for volume). The DOWN edge is read from the raw `_hidC` ControlMessage (`_hBtS:1`) already delivered to `AtvService.onEvent`; UP (`_hBtS:2`) cancels the timer, and the normal `on_button` -> HTTP dispatch still emits exactly one press. Short taps are therefore unchanged. Repeats go through the same `KeyDispatcher.dispatchButton()` path, so menu rebinding still applies. `/dev/input` is `root:input 660` and the app UID is not in the `input` group, so a true system-level `repeatCount` via raw HID is impossible — timed re-dispatch is the only channel available without root.
-- HOME double-tap: two HOME UPs within 320 ms call `AtvAccessibilityService.openRecents()` (`GLOBAL_ACTION_RECENTS`) and consume the second press; single HOME still sends HTTP `code=3`. If the accessibility service is off, the action fails and the press falls through to the unchanged single-press path. This uses the same verified path as the power key; base keys remain HTTP-first and no global injection mode is switched.
+**8. IR-style volume auto-repeat and HOME double-tap (v1.5.18)**
+- Volume auto-repeat: holding a volume key (`volume_up`/`volume_down`, plus `channel_up`/`channel_down` which are rebound to volume) repeats that command at an IR-handset cadence — first repeat after 400 ms, then every 160 ms. The DOWN edge is read from the raw `_hidC` ControlMessage (`_hBtS:1`) already delivered to `AtvService.onEvent`; UP (`_hBtS:2`) cancels the timer, and the normal `on_button` -> HTTP dispatch still emits exactly one press. Short taps are therefore unchanged. Measured on MiTV4A: a 2.76 s hold produced 15 repeats. Repeats go through the same `KeyDispatcher.dispatchButton()` path, so menu rebinding still applies. `/dev/input` is `root:input 660` and the app UID is not in the `input` group, so a true system-level `repeatCount` via raw HID is impossible — timed re-dispatch is the only channel available without root.
+- **D-pad keys are intentionally excluded from auto-repeat.** Measured on MiTV4A (2026-12-01): the Apple remote emits only a single down+up pair 4–9 ms apart for `up`/`down`/`left`/`right` even when physically held. There is no sustained DOWN edge in the source data, so no software in the receiver can distinguish a D-pad long-press from a tap. This is a remote firmware limitation, not a receiver bug. Volume keys behave differently and do assert DOWN for the full hold.
+- HOME double-tap: two HOME UPs within 320 ms call `AtvAccessibilityService.openRecents()` (`GLOBAL_ACTION_RECENTS`) and consume the second press; single HOME still sends HTTP `code=3`. Verified on MiTV4A after re-enabling the accessibility service (which the ROM can disable on its own). If the service is off, the action returns false and the press falls through to the unchanged single-press path. This uses the same verified path as the power key; base keys remain HTTP-first and no global injection mode is switched.
 - Both gestures live entirely in Kotlin (`GestureController.kt`); no Rust / `.so` change, so the CI-built native library is unchanged.
 
 ### Version history (fork)
@@ -134,6 +135,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.15 | `376d9c4` | Relax panel detection to accept either recents node or package match |
 | v1.5.16 | `fc5dfb7` | Route panel HOME via `GLOBAL_ACTION_HOME` so the SystemUI overlay is dismissed |
 | v1.5.17 | `afcbb1f` | IR-style auto-repeat for direction/volume keys; double-tap HOME opens RecentsPanel |
+| v1.5.18 | `pending` | Restrict auto-repeat to volume keys (D-pad lacks sustained DOWN); document double-tap HOME |
 
 ---
 

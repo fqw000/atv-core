@@ -9,15 +9,20 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.5.17: IR-style gesture layer for MiTV4A.
+ * v1.5.18: IR-style gesture layer for MiTV4A.
  *
  * Two gestures, both derived from data that already reaches the Java layer:
- *  1. Auto-repeat: a held direction / volume key repeats its own command at an
- *     IR-remote-like cadence. The receiver only emits on_button on key UP, so
- *     the DOWN edge is taken from the raw `_hidC` ControlMessage (`_hBtS:1`)
- *     delivered to AtvService.onEvent.
+ *  1. Auto-repeat for held VOLUME keys only. Measured on MiTV4A (2026-12-01):
+ *     the Apple remote keeps `_hBtS:1` asserted for the whole hold on CH+/CH-
+ *     and volume keys (2.76 s hold => 15 repeats), so a timer driven by that
+ *     edge works. D-pad keys are deliberately EXCLUDED: the same remote emits
+ *     only a single down+up pair (4-9 ms apart) even when "held", so the source
+ *     data contains no long-press signal for them to detect.
  *  2. Double-tap HOME: two HOME UPs inside [DOUBLE_TAP_WINDOW_MS] open the
  *     SystemUI RecentsPanel via the already-verified accessibility action.
+ *     Requires the accessibility service to be enabled; MiTV4A's ROM can turn
+ *     it off, and when disabled the action returns false and the press falls
+ *     through to the unchanged single-press path.
  *
  * Design constraints:
  *  - Short taps are byte-for-byte unchanged: the repeat timer is cancelled on
@@ -30,27 +35,22 @@ import java.util.concurrent.TimeUnit
 object GestureController {
     private const val TAG = "GestureController"
 
-    // IR handset timing: ~400 ms before the first repeat, then ~9 Hz. Volume
-    // repeats slower so a long hold does not jump through the whole range.
+    // IR handset timing: ~400 ms before the first repeat, then ~160 ms. Slower
+    // than a D-pad on purpose so a long hold steps through volume gradually.
     private const val REPEAT_DELAY_MS = 400L
-    private const val REPEAT_INTERVAL_MS = 110L
-    private const val VOLUME_REPEAT_INTERVAL_MS = 160L
+    private const val REPEAT_INTERVAL_MS = 160L
     private const val MAX_REPEAT_COUNT = 100
     private const val DOUBLE_TAP_WINDOW_MS = 320L
 
-    // hidC -> button name, limited to keys that benefit from auto-repeat.
-    // Mirrors hid_command_name() in session.rs (1..19).
+    // hidC -> button name, limited to keys with a measured sustained DOWN edge.
+    // Mirrors hid_command_name() in session.rs (1..19). D-pad hidC 1..4 are
+    // intentionally absent — see the class docs for the hardware evidence.
     private val HID_TO_NAME = mapOf(
-        1 to "up",
-        2 to "down",
-        3 to "left",
-        4 to "right",
         8 to "volume_up",
         9 to "volume_down",
         15 to "channel_up",    // rebound to volume on MiTV4A
         16 to "channel_down"   // rebound to volume on MiTV4A
     )
-    private val VOLUME_KEYS = setOf("volume_up", "volume_down", "channel_up", "channel_down")
 
     private val executor = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "FakeAtv-GestureRepeat").apply { isDaemon = true }
@@ -90,7 +90,6 @@ object GestureController {
         if (active.containsKey(name)) return
         val task = RepeatTask(name)
         active[name] = task
-        val interval = if (name in VOLUME_KEYS) VOLUME_REPEAT_INTERVAL_MS else REPEAT_INTERVAL_MS
         try {
             val runnable = Runnable {
                 if (task.count >= MAX_REPEAT_COUNT || !active.containsKey(name)) {
@@ -105,9 +104,9 @@ object GestureController {
                 }
             }
             task.future = executor.scheduleAtFixedRate(
-                runnable, REPEAT_DELAY_MS, interval, TimeUnit.MILLISECONDS
+                runnable, REPEAT_DELAY_MS, REPEAT_INTERVAL_MS, TimeUnit.MILLISECONDS
             )
-            Log.i(TAG, "repeat START: $name (delay=$REPEAT_DELAY_MS interval=$interval)")
+            Log.i(TAG, "repeat START: $name (delay=$REPEAT_DELAY_MS interval=$REPEAT_INTERVAL_MS)")
         } catch (e: Exception) {
             active.remove(name)
             Log.w(TAG, "repeat schedule failed for $name: ${e.message}")
