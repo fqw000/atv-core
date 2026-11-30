@@ -274,4 +274,13 @@ object LocalAdbDriver {
         }
         return execShell("input keyevent $keycode")
     }
+
+    /**
+     * Inject a numeric Android keycode through the system input pipeline.
+     * Used for SystemUI surfaces (e.g. MiTV RecentsPanel) where IME
+     * InputConnection events are not routed to the focused system window.
+     */
+    fun sendKeyCode(code: Int): Boolean {
+        return execShell("input keyevent $code")
+    }
 }

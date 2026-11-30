@@ -86,13 +86,22 @@ object HttpKeyDriver {
      * Synchronous with a short timeout: loopback replies are typically <10 ms.
      */
     fun sendKey(name: String, isMappedToMenu: Boolean = false): Boolean {
-        val lower = name.lowercase().trim()
-        val code = if (isMappedToMenu) CODE_MENU else KEY_MAP[lower]
+        val code = keyCodeFor(name, isMappedToMenu)
         if (code == null) {
-            Log.d(TAG, "No HTTP mapping for '$lower', skip")
+            Log.d(TAG, "No HTTP mapping for '${name.lowercase().trim()}', skip")
             return false
         }
         return postKey(code)
+    }
+
+    /**
+     * Expose the same keycode mapping used by POST /key so other injection
+     * drivers (e.g. local ADB) can send an identical code on SystemUI surfaces
+     * where InputConnection-based IME events are not delivered.
+     */
+    fun keyCodeFor(name: String, isMappedToMenu: Boolean = false): Int? {
+        val lower = name.lowercase().trim()
+        return if (isMappedToMenu) CODE_MENU else KEY_MAP[lower]
     }
 
     private fun postKey(code: Int): Boolean {

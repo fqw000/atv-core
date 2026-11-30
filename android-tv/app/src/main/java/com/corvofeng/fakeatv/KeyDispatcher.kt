@@ -20,6 +20,14 @@ enum class InjectionMode(val key: String, val displayName: String) {
 object KeyDispatcher {
     private const val TAG = "KeyDispatcher"
 
+    // v1.5.11: keys used to navigate SystemUI surfaces (MiTV RecentsPanel).
+    // These are routed through real system key injection when ADB is already
+    // connected, because IME InputConnection events bypass interceptKeyTq and
+    // are never delivered to the system window.
+    private val SYSTEM_NAV_KEYS = setOf(
+        "up", "down", "left", "right", "select", "menu", "home", "guide"
+    )
+
     @Volatile
     var currentMode: InjectionMode = InjectionMode.AUTO
 
@@ -64,8 +72,19 @@ object KeyDispatcher {
                 // button dispatch — native emitted `on_button` but Java never logged
                 // `onButton`. TVRemoteIME /key is the proven path on MiTV4A and works
                 // after reboot without ADB, so try it first and only fall back to ADB.
+                // Tier 0 (v1.5.11): when a local ADB session is already live,
+                // send navigation keys as real system key events. This is the
+                // only path that works inside SystemUI's RecentsPanel.
+                if (lowerName in SYSTEM_NAV_KEYS &&
+                    LocalAdbDriver.isConnected.get() &&
+                    HttpKeyDriver.keyCodeFor(lowerName, isMappedToMenu)?.let {
+                        LocalAdbDriver.sendKeyCode(it)
+                    } == true
+                ) {
+                    executedEngine = "ADB 系统注入 (后台UI)"
+                }
                 // Tier 1: HTTP /key to TVRemoteIME (works without ADB after reboot)
-                if (HttpKeyDriver.sendKey(lowerName, isMappedToMenu)) {
+                else if (HttpKeyDriver.sendKey(lowerName, isMappedToMenu)) {
                     executedEngine = "HTTP /key (TVRemoteIME)"
                 }
                 // Tier 2: ADB (retained for cursor gestures; button fallback)
