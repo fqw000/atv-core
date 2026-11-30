@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **21 个提交**，当前接收端版本为 **1.5.10**（versionCode 15）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **22 个提交**，当前接收端版本为 **1.5.11**（versionCode 16）。
 
 ### 编译与下载
 
@@ -67,6 +67,7 @@
 **2. 按键分发：HTTP 优先、单进程**
 - 主通道改为 `TVRemoteIME` 的 `127.0.0.1:9978/key`（`code=<Android keycode>`），优先于 ADB。早期 ADB 探测在 JNI 回调线程同步执行，当 `adb logcat` 正在推流时会阻塞全部按键分发。
 - ADB 通道保留用于光标手势和兜底；握手 ANR 已修复（有界超时），密钥对改从 `/data/local/tmp/fakeatv-adb/` 读取。
+- v1.5.11：当本机 ADB 会话已连接时，导航键（方向键、确认、返回/Menu、Home、顶部 Menu）会先通过 `input keyevent <code>` 作为真实系统按键发出，再走 HTTP 路径。这样即使 IME `InputConnection` 事件到不了 SystemUI 的 RecentsPanel，面板内的导航键也能生效。使用的数字 code 与 `HttpKeyDriver.KEY_MAP` 完全一致，普通应用内行为不变；ADB 未连接时仍保持原来的 HTTP 优先。
 - 所有组件运行在同一进程；配置面板改为 `MainActivity` 内嵌视图而非独立窗口（修复弹窗失焦、只有 Home 键能关闭的问题）。
 
 **3. 按键映射（MiTV4A 实测）**
@@ -89,8 +90,9 @@
 - **v1.5.7 静音修复**：`onAudio()` 是状态回显，不是输入。v1.5.6 在 `on_button` 已发出 `164` 后又从 `onAudio` 回调二次注入，导致静音开了立刻关。现已移除 `onAudio()` 中的全部注入逻辑。
 
 **4. 已知限制（实测结论，非推断）**
-- TVRemoteIME 通过 `InputConnection.sendKeyEvent()` 注入，绕过 `PhoneWindowManager.interceptKeyTq`。系统层处理的按键（`APP_SWITCH` 187、HOME 长按）和 SystemUI 的 RecentsPanel 均不响应——只有红外 / 真实输入可用。因此 v1.5.8–v1.5.9 的 power→RECENTS 映射已在 v1.5.10 移除。
-- 该通道无法产生系统级 `repeatCount`，所以 curl + 时间间隔模拟不出长按或双击手势。
+- TVRemoteIME 通过 `InputConnection.sendKeyEvent()` 注入，绕过 `PhoneWindowManager.interceptKeyTq`，无法打开 SystemUI 的 RecentsPanel，也触发不了 HOME 长按；只有真实系统输入可以。v1.5.8–v1.5.9 的 power→RECENTS 映射已在 v1.5.10 移除。v1.5.11 **不改变面板的打开方式**，只解决面板已打开后的导航键生效问题，且前提是本机 ADB 已连接。
+- MiTV4A 实测：`input keyevent 187` 与 `input keyevent 3 3`（同一 shell 命令内两次 HOME）都能打开 RecentsPanel；两次独立的 HTTP `/key?code=3` 不能，因为间隔超出系统双击判定窗口。
+- IME 通道无法产生系统级 `repeatCount`，所以 curl + 时间间隔模拟不出长按手势。
 - 基础按键**刻意不依赖无障碍服务**——该服务不稳定，且开机无法可靠自启。
 
 ### 版本历史（分支）
@@ -109,7 +111,8 @@
 | v1.5.7 | `d571898`, `87fedaf` | 修复静音双重注入；CH±→24/25；顶部 Menu→82、返回→4 |
 | v1.5.8 | `2d264b9` | power→RECENTS（v1.5.10 已移除） |
 | v1.5.9 | `fa05fda` | AtvService 合并回主进程 |
-| v1.5.10 | `2f2c9e1` | 移除 power→RECENTS；最终稳定版本 |
+| v1.5.10 | `2f2c9e1` | 移除 power→RECENTS；稳定版本 |
+| v1.5.11 | `8a441cd` | 导航键改走本机 ADB，使 RecentsPanel 内按键生效 |
 
 ---
 

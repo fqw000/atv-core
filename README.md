@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **21 commits** on top of upstream `main`; current receiver version is **1.5.10** (versionCode 15).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **22 commits** on top of upstream `main`; current receiver version is **1.5.11** (versionCode 16).
 
 ### Build & download (fork)
 
@@ -67,6 +67,7 @@ The signing key is **not** in the repository; CI decodes it from `KEYSTORE_B64`.
 **2. Button dispatch: HTTP-first, single process**
 - Primary channel is now `TVRemoteIME` at `127.0.0.1:9978/key` (`code=<Android keycode>`), tried before ADB. The earlier ADB probe ran synchronously on the JNI callback thread and could block all button dispatch while a `adb logcat` stream was active.
 - ADB path retained for cursor gestures and as fallback; handshake ANR fixed with bounded timeouts and keypair read from `/data/local/tmp/fakeatv-adb/`.
+- v1.5.11: when a local ADB session is already connected, navigation keys (D-pad, Select, Back/Menu, Home, top-center Menu) are sent as real system key events via `input keyevent <code>` **before** the HTTP path. This makes those keys work inside SystemUI's RecentsPanel, where IME `InputConnection` events are not delivered. The numeric code is the same as `HttpKeyDriver.KEY_MAP`, so behavior in normal apps is unchanged. If ADB is not connected, routing stays HTTP-first as before.
 - All components share one process; configuration sheets are embedded views inside `MainActivity` instead of separate windows (fixes focus loss where only Home could dismiss them).
 
 **3. Key map (MiTV4A-measured)**
@@ -89,8 +90,9 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 - **v1.5.7 mute fix:** `onAudio()` is a state echo, not an input. v1.5.6 re-injected `164` from the `onAudio` callback after `on_button` had already sent it, toggling mute on then immediately off. All injection was removed from `onAudio()`.
 
 **4. Known limitations (measured, not inferred)**
-- TVRemoteIME injects via `InputConnection.sendKeyEvent()`, which bypasses `PhoneWindowManager.interceptKeyTq`. Keys handled at the system layer (`APP_SWITCH` 187, HOME long-press) and SystemUI's RecentsPanel do **not** respond — only infrared / real input does. A temporary power→RECENTS mapping (v1.5.8–v1.5.9) was removed in v1.5.10 for this reason.
-- System-level `repeatCount` cannot be produced through this channel, so curl + timing cannot emulate long-press or double-tap gestures.
+- TVRemoteIME injects via `InputConnection.sendKeyEvent()`, which bypasses `PhoneWindowManager.interceptKeyTq`. It cannot open SystemUI's RecentsPanel or produce HOME long-press; only real system input can. A temporary power→RECENTS mapping (v1.5.8–v1.5.9) was removed in v1.5.10. v1.5.11 does not change how the panel is opened — it only makes navigation keys work once the panel is already open (and only while local ADB is connected).
+- On MiTV4A, `input keyevent 187` and `input keyevent 3 3` (two HOME presses in one shell command) both open RecentsPanel; two separate HTTP `/key?code=3` calls do not, because the gap exceeds the system double-tap window.
+- System-level `repeatCount` cannot be produced through the IME channel, so curl + timing cannot emulate long-press gestures.
 - Base keys deliberately do **not** depend on the Accessibility Service — it is unreliable and does not reliably auto-start at boot.
 
 ### Version history (fork)
@@ -109,7 +111,8 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.7 | `d571898`, `87fedaf` | Fix mute double-injection; CH±→24/25; top-center Menu→82, Back→4 |
 | v1.5.8 | `2d264b9` | Power→RECENTS (removed in v1.5.10) |
 | v1.5.9 | `fa05fda` | Merge AtvService back into main process |
-| v1.5.10 | `2f2c9e1` | Remove power→RECENTS; final stable build |
+| v1.5.10 | `2f2c9e1` | Remove power→RECENTS; stable build |
+| v1.5.11 | `8a441cd` | Route SystemUI navigation keys through local ADB so RecentsPanel responds |
 
 ---
 
