@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **22 个提交**，当前接收端版本为 **1.5.11**（versionCode 16）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **23 个提交**，当前接收端版本为 **1.5.12**（versionCode 17）。
 
 ### 编译与下载
 
@@ -95,6 +95,10 @@
 - IME 通道无法产生系统级 `repeatCount`，所以 curl + 时间间隔模拟不出长按手势。
 - 基础按键**刻意不依赖无障碍服务**——该服务不稳定，且开机无法可靠自启。
 
+**5. 保活唤醒桥（v1.5.12）**
+- MiTV4A 上应用可能处于 `stopped=true` 状态，`BOOT_COMPLETED` 因此到不了静态接收器。Starter 的兜底广播（`ACTION_USER_PRESENT`）被 ROM 拒绝（`Permission Denial: not allowed to send broadcast`）；同时 Starter 的 `findStartableServices()` 会跳过 `AtvService`（`exported=false`）和 `AtvAccessibilityService`（需要 `BIND_ACCESSIBILITY_SERVICE`）。
+- v1.5.12 新增 `StarterWakeService`：`exported=true`、无权限、无 intent-filter。Starter 通过 `PackageManager.GET_SERVICES` 发现它，用显式 `ComponentName` 启动；该服务随即按 `BootReceiver` 相同的 intent 契约拉起 `AtvService`，然后自行停止。`BootReceiver` 也改用同一公共方法，两条唤醒路径不会漂移。不启动 Activity，不引入无障碍依赖。
+
 ### 版本历史（分支）
 
 | 版本 | commit | 摘要 |
@@ -113,6 +117,7 @@
 | v1.5.9 | `fa05fda` | AtvService 合并回主进程 |
 | v1.5.10 | `2f2c9e1` | 移除 power→RECENTS；稳定版本 |
 | v1.5.11 | `8a441cd` | 导航键改走本机 ADB，使 RecentsPanel 内按键生效 |
+| v1.5.12 | `caa65fa` | 新增导出唤醒服务，供 Starter 保活拉起 AtvService |
 
 ---
 

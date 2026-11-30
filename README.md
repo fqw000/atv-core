@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **22 commits** on top of upstream `main`; current receiver version is **1.5.11** (versionCode 16).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **23 commits** on top of upstream `main`; current receiver version is **1.5.12** (versionCode 17).
 
 ### Build & download (fork)
 
@@ -95,6 +95,10 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 - System-level `repeatCount` cannot be produced through the IME channel, so curl + timing cannot emulate long-press gestures.
 - Base keys deliberately do **not** depend on the Accessibility Service — it is unreliable and does not reliably auto-start at boot.
 
+**5. Keep-alive wake bridge (v1.5.12)**
+- On MiTV4A the package can be left in `stopped=true` state, so `BOOT_COMPLETED` never reaches its static receiver. Starter's fallback broadcast (`ACTION_USER_PRESENT`) is rejected by the ROM (`Permission Denial: not allowed to send broadcast`), while Starter's `findStartableServices()` skips `AtvService` (`exported=false`) and `AtvAccessibilityService` (requires `BIND_ACCESSIBILITY_SERVICE`).
+- v1.5.12 adds `StarterWakeService`: `exported=true`, no permission, no intent filter. Starter discovers it through `PackageManager.GET_SERVICES`, starts it by explicit `ComponentName`; the service then starts `AtvService` with the same intent contract as `BootReceiver` and stops itself. `BootReceiver` now uses the same shared helper, so the two wake paths cannot drift. No Activity is launched and no accessibility dependency is introduced.
+
 ### Version history (fork)
 
 | Version | commit | Summary |
@@ -113,6 +117,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.9 | `fa05fda` | Merge AtvService back into main process |
 | v1.5.10 | `2f2c9e1` | Remove power→RECENTS; stable build |
 | v1.5.11 | `8a441cd` | Route SystemUI navigation keys through local ADB so RecentsPanel responds |
+| v1.5.12 | `caa65fa` | Add exported wake service so Starter can keep AtvService alive |
 
 ---
 
