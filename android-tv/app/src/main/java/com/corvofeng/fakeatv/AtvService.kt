@@ -369,6 +369,15 @@ class AtvService : Service(), AtvNative.Callback {
         // Native `on_button` alone is not enough to prove Java received it.
         Log.i(TAG, "onButton enter: $name")
         val lowerName = name.lowercase().trim()
+
+        // v1.5.17: double-tap HOME opens the SystemUI RecentsPanel. Consumed
+        // here (no HTTP code=3) only when the accessibility action succeeds;
+        // otherwise fall through to the unchanged single-press behaviour.
+        if (lowerName == "home" && GestureController.onHomeUp()) {
+            broadcast("Button", "home 双击 [后台面板]")
+            return
+        }
+
         val isMapped = KeyDispatcher.menuBindingButton.isNotBlank() &&
                 KeyDispatcher.menuBindingButton != "none" &&
                 KeyDispatcher.menuBindingButton.equals(lowerName, ignoreCase = true)
@@ -406,6 +415,11 @@ class AtvService : Service(), AtvNative.Callback {
         Log.i(TAG, "onEvent: $kind $detail")
         if (kind == "MouseClick") {
             AtvAccessibilityService.instance?.handleMouseClick()
+        }
+        // v1.5.17: raw _hidC messages carry the DOWN edge (_hBtS:1) that the
+        // Rust on_button path drops. Feed it to the IR-style repeat engine.
+        if (kind == "ControlMessage") {
+            GestureController.onControlMessage(detail)
         }
         broadcast("Event", "$kind: $detail")
     }
@@ -460,6 +474,7 @@ class AtvService : Service(), AtvNative.Callback {
 
     override fun onDestroy() {
         super.onDestroy()
+        GestureController.cancelAll()
         stopServer()
 
         networkCallback?.let {

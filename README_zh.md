@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **27 个提交**，当前接收端版本为 **1.5.16**（versionCode 21）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **28 个提交**，当前接收端版本为 **1.5.17**（versionCode 22）。
 
 ### 编译与下载
 
@@ -105,6 +105,11 @@
 **7. 面板内条件式导航（v1.5.14）**
 - 后台面板内 HTTP `/key` 到不了 SystemUI 窗口，本机 ADB 会话亦不可用。v1.5.14 增加的是**条件分支**：仅当检测到面板处于前台时，导航键（up/down/left/right/select/guide/menu/home）才改走 `AtvAccessibilityService.navigateRecents()`，用 `focusSearch` + `ACTION_FOCUS` / `ACTION_CLICK`，menu 用 `GLOBAL_ACTION_BACK`，home 用 `GLOBAL_ACTION_HOME`。v1.5.15 放宽检测：任一 root 含 recents 节点或包名匹配 `systemui`/`recents` 即命中，因为 MiTV4A 在不同 ROM 状态下向无障碍暴露面板焦点的方式不一致。面板之外 HTTP 优先链路保持不变；**全局注入模式从不切换**，因此此前"A11Y 模式吞掉所有按键"的回归不会重现。焦点移动失败时返回 false 并回退原链路。该分支不使用 `input keyevent` 重试，因为应用 UID 没有 `INJECT_EVENTS` 权限。MiTV4A 实测（v1.5.15）：面板内方向键/确定/返回/电源键均生效；home 最初仍走 HTTP `code=3`（无法收起 SystemUI 覆盖层），v1.5.16 修复。
 
+**8. 红外式长按重复与 HOME 双击（v1.5.17）**
+- 长按自动重复：按住方向键（up/down/left/right）或音量键（volume_up/volume_down，以及被改作音量的 channel_up/channel_down）时，按红外遥控的节奏重复发送同一命令——首次重复延迟 400 ms，之后每 110 ms 一次（音量键 160 ms）。按下边沿取自已送达 `AtvService.onEvent` 的原始 `_hidC` 消息（`_hBtS:1`）；抬起（`_hBtS:2`）取消定时器，正常的 `on_button` → HTTP 分发仍只发出一次按键，因此短按行为完全不变。重复走的是同一个 `KeyDispatcher.dispatchButton()` 路径，菜单重绑定依然生效。`/dev/input` 为 `root:input 660`，应用 UID 不在 `input` 组，无法通过 raw HID 产生系统级 `repeatCount`——在无 root 条件下，定时重发是唯一可用通道。
+- HOME 双击：320 ms 内两次 HOME 抬起调用 `AtvAccessibilityService.openRecents()`（`GLOBAL_ACTION_RECENTS`）并消费第二次按键；单击 HOME 仍发 HTTP `code=3`。无障碍服务关闭时该动作失败，回退到原有的单击路径。这与电源键复用同一条已验证路径，基础键仍 HTTP 优先，不切换全局注入模式。
+- 两个手势全部在 Kotlin 层实现（`GestureController.kt`）；不改 Rust / `.so`，CI 产出的 native 库不受影响。
+
 ### 版本历史（分支）
 
 | 版本 | commit | 摘要 |
@@ -128,6 +133,7 @@
 | v1.5.14 | `88c7688` | 后台面板内条件式无障碍焦点导航 |
 | v1.5.15 | `376d9c4` | 放宽面板检测：recents 节点或包名匹配任一命中即可 |
 | v1.5.16 | `fc5dfb7` | 面板内 HOME 改走 `GLOBAL_ACTION_HOME` 以收起 SystemUI 覆盖层 |
+| v1.5.17 | `pending` | 方向键/音量键红外式长按重复；双击 HOME 打开后台面板 |
 
 ---
 
