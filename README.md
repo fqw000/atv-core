@@ -143,7 +143,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.16 | `fc5dfb7` | Route panel HOME via `GLOBAL_ACTION_HOME` so the SystemUI overlay is dismissed |
 | v1.5.17 | `afcbb1f` | IR-style auto-repeat for direction/volume keys; double-tap HOME opens RecentsPanel |
 | v1.5.18 | `ffa2c58` | Restrict auto-repeat to volume keys (D-pad lacks sustained DOWN); document double-tap HOME |
-| v1.5.19 | `pending` | Long-press SELECT fires MENU(82) context menu; short tap unchanged |
+| v1.5.19 | `50e845e` | Long-press SELECT fires MENU(82) context menu; short tap unchanged |
 
 ---
 
