@@ -19,6 +19,24 @@ class AtvAccessibilityService : AccessibilityService() {
 
         val isServiceRunning: Boolean
             get() = instance != null
+
+        /**
+         * v1.5.13: open SystemUI's RecentsPanel (task switcher).
+         * Restored from v1.5.9, where it was measured working on MiTV4A.
+         * Uses the system-level global action because neither TVRemoteIME's
+         * IME channel nor the local dadb session can reach the system window.
+         */
+        fun openRecents(): Boolean {
+            val svc = instance ?: return false
+            return try {
+                val ok = svc.performGlobalAction(GLOBAL_ACTION_RECENTS)
+                Log.i(TAG, "openRecents: performGlobalAction(GLOBAL_ACTION_RECENTS)=$ok")
+                ok
+            } catch (e: Exception) {
+                Log.e(TAG, "openRecents failed", e)
+                false
+            }
+        }
     }
 
     private var screenWidth = 1920

@@ -65,6 +65,14 @@ object KeyDispatcher {
 
         when (currentMode) {
             InjectionMode.AUTO -> {
+                // v1.5.13: power opens SystemUI's RecentsPanel through the
+                // accessibility service. This is the only path measured working
+                // on MiTV4A: dadb's AUTH handshake stalls, and TVRemoteIME's IME
+                // channel never reaches the system window. Falls through to the
+                // existing HTTP code=26 when the service is not enabled.
+                if (lowerName == "power" && AtvAccessibilityService.openRecents()) {
+                    executedEngine = "无障碍 RECENTS (后台UI)"
+                }
                 // mitv4a v1.5.2: HTTP first.
                 // The local-ADB probe / shell write runs synchronously on the JNI
                 // callback thread. When an adb session is active (e.g. `adb logcat`
@@ -75,7 +83,7 @@ object KeyDispatcher {
                 // Tier 0 (v1.5.11): when a local ADB session is already live,
                 // send navigation keys as real system key events. This is the
                 // only path that works inside SystemUI's RecentsPanel.
-                if (lowerName in SYSTEM_NAV_KEYS &&
+                else if (lowerName in SYSTEM_NAV_KEYS &&
                     LocalAdbDriver.isConnected.get() &&
                     HttpKeyDriver.keyCodeFor(lowerName, isMappedToMenu)?.let {
                         LocalAdbDriver.sendKeyCode(it)
