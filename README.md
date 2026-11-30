@@ -133,7 +133,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.14 | `88c7688` | Conditional a11y focus navigation inside RecentsPanel |
 | v1.5.15 | `376d9c4` | Relax panel detection to accept either recents node or package match |
 | v1.5.16 | `fc5dfb7` | Route panel HOME via `GLOBAL_ACTION_HOME` so the SystemUI overlay is dismissed |
-| v1.5.17 | `pending` | IR-style auto-repeat for direction/volume keys; double-tap HOME opens RecentsPanel |
+| v1.5.17 | `afcbb1f` | IR-style auto-repeat for direction/volume keys; double-tap HOME opens RecentsPanel |
 
 ---
 
