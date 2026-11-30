@@ -28,6 +28,14 @@ object KeyDispatcher {
         "up", "down", "left", "right", "select", "menu", "home", "guide"
     )
 
+    // v1.5.14: navigation keys that can be driven inside SystemUI's
+    // RecentsPanel through accessibility focus search. Only activated when the
+    // panel is detected in the foreground; every other scenario keeps the
+    // existing HTTP-first chain unchanged.
+    private val RECENTS_PANEL_KEYS = setOf(
+        "up", "down", "left", "right", "select", "guide", "menu"
+    )
+
     @Volatile
     var currentMode: InjectionMode = InjectionMode.AUTO
 
@@ -72,6 +80,17 @@ object KeyDispatcher {
                 // existing HTTP code=26 when the service is not enabled.
                 if (lowerName == "power" && AtvAccessibilityService.openRecents()) {
                     executedEngine = "无障碍 RECENTS (后台UI)"
+                }
+                // v1.5.14: when the RecentsPanel is actually in the foreground,
+                // route navigation keys through accessibility focus search.
+                // This is a strict superset of the previous behaviour: the
+                // branch is skipped entirely outside the panel, and a failed
+                // focus move falls through to the original HTTP chain.
+                else if (lowerName in RECENTS_PANEL_KEYS &&
+                    AtvAccessibilityService.isRecentsPanelActive() &&
+                    AtvAccessibilityService.navigateRecents(lowerName, isMappedToMenu)
+                ) {
+                    executedEngine = "无障碍面板导航 (RecentsPanel)"
                 }
                 // mitv4a v1.5.2: HTTP first.
                 // The local-ADB probe / shell write runs synchronously on the JNI

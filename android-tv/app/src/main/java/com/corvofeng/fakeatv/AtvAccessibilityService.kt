@@ -37,6 +37,136 @@ class AtvAccessibilityService : AccessibilityService() {
                 false
             }
         }
+
+        /**
+         * v1.5.14: detect MiTV4A's SystemUI RecentsPanel without changing the
+         * global injection mode. The panel belongs to `com.xiaomi.mitv.systemui`
+         * (not the AOSP `com.android.systemui`) and exposes `recents_root` /
+         * `recents_container` nodes. `canRetrieveWindowContent=true` is already
+         * set in accessibility_service_config.xml, so node inspection is legal.
+         *
+         * This is a pure read: no focus change, no global action, no side effect.
+         */
+        fun isRecentsPanelActive(): Boolean {
+            val svc = instance ?: return false
+            return try {
+                val roots = ArrayList<AccessibilityNodeInfo>()
+                svc.rootInActiveWindow?.let { roots.add(it) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    svc.windows?.forEach { w -> w.root?.let { roots.add(it) } }
+                }
+                val hit = roots.any { root ->
+                    val pkg = root.packageName?.toString() ?: ""
+                    pkg == RECENTS_PACKAGE && containsRecentsNode(root, 0)
+                }
+                Log.d(TAG, "isRecentsPanelActive=$hit (roots=${roots.size})")
+                hit
+            } catch (e: Exception) {
+                Log.w(TAG, "isRecentsPanelActive failed", e)
+                false
+            }
+        }
+
+        private const val RECENTS_PACKAGE = "com.xiaomi.mitv.systemui"
+
+        private fun containsRecentsNode(node: AccessibilityNodeInfo, depth: Int): Boolean {
+            if (depth > 6) return false
+            val id = node.viewIdResourceName ?: ""
+            if (id.contains("recents_root") || id.contains("recents_container")) return true
+            val count = node.childCount
+            for (i in 0 until count) {
+                val child = node.getChild(i) ?: continue
+                try {
+                    if (containsRecentsNode(child, depth + 1)) return true
+                } finally {
+                    child.recycle()
+                }
+            }
+            return false
+        }
+
+        /**
+         * v1.5.14: navigate *inside* the RecentsPanel via focus search only.
+         * Deliberately does NOT fall back to `input keyevent` (no INJECT_EVENTS
+         * permission) or swipe — a silent fallback would report success while
+         * leaving focus unchanged, which is exactly the v1.5.11 failure mode.
+         * Returns false when no focus move could be performed so KeyDispatcher
+         * can fall through to the original chain.
+         */
+        fun navigateRecents(name: String, isMappedToMenu: Boolean): Boolean {
+            val svc = instance ?: return false
+            val lower = name.lowercase().trim()
+            if (isMappedToMenu || lower == "menu") {
+                val ok = svc.performGlobalAction(GLOBAL_ACTION_BACK)
+                Log.i(TAG, "navigateRecents: close panel via BACK=$ok")
+                return ok
+            }
+
+            val action = when (lower) {
+                "up" -> android.view.View.FOCUS_UP
+                "down" -> android.view.View.FOCUS_DOWN
+                "left" -> android.view.View.FOCUS_LEFT
+                "right" -> android.view.View.FOCUS_RIGHT
+                else -> 0
+            }
+
+            return if (lower == "select") {
+                val focused = findFocusedNode(svc)
+                if (focused == null) {
+                    Log.w(TAG, "navigateRecents select: no focused node")
+                    false
+                } else {
+                    val ok = focused.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    Log.i(TAG, "navigateRecents select: ACTION_CLICK=$ok")
+                    ok
+                }
+            } else if (action != 0) {
+                val focused = findFocusedNode(svc)
+                if (focused == null) {
+                    Log.w(TAG, "navigateRecents $lower: no focused node")
+                    false
+                } else {
+                    val next = focused.focusSearch(action)
+                    if (next == null) {
+                        Log.w(TAG, "navigateRecents $lower: focusSearch returned null")
+                        false
+                    } else {
+                        val ok = next.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                        Log.i(TAG, "navigateRecents $lower: focusSearch -> ACTION_FOCUS=$ok")
+                        ok
+                    }
+                }
+            } else {
+                false
+            }
+        }
+
+        private fun findFocusedNode(svc: AtvAccessibilityService): AccessibilityNodeInfo? {
+            svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { return it }
+            svc.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let { return it }
+            val roots = ArrayList<AccessibilityNodeInfo>()
+            svc.rootInActiveWindow?.let { roots.add(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                svc.windows?.forEach { w -> w.root?.let { roots.add(it) } }
+            }
+            for (root in roots) {
+                val found = findFocusedInTree(root, 0) ?: continue
+                return found
+            }
+            return null
+        }
+
+        private fun findFocusedInTree(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+            if (depth > 8) return null
+            if (node.isFocused) return node
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                val found = findFocusedInTree(child, depth + 1)
+                if (found != null) return found
+                child.recycle()
+            }
+            return null
+        }
     }
 
     private var screenWidth = 1920
