@@ -106,6 +106,14 @@ class AtvAccessibilityService : AccessibilityService() {
         fun navigateRecents(name: String, isMappedToMenu: Boolean): Boolean {
             val svc = instance ?: return false
             val lower = name.lowercase().trim()
+            // v1.5.16: inside the panel, HOME must be a system-level global
+            // action so the SystemUI overlay is actually dismissed. HTTP
+            // code=3 (startActivity HOME) leaves the panel on top.
+            if (lower == "home") {
+                val ok = svc.performGlobalAction(GLOBAL_ACTION_HOME)
+                Log.i(TAG, "navigateRecents: HOME via GLOBAL_ACTION_HOME=$ok")
+                return ok
+            }
             if (isMappedToMenu || lower == "menu") {
                 val ok = svc.performGlobalAction(GLOBAL_ACTION_BACK)
                 Log.i(TAG, "navigateRecents: close panel via BACK=$ok")

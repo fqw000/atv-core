@@ -33,7 +33,7 @@ object KeyDispatcher {
     // panel is detected in the foreground; every other scenario keeps the
     // existing HTTP-first chain unchanged.
     private val RECENTS_PANEL_KEYS = setOf(
-        "up", "down", "left", "right", "select", "guide", "menu"
+        "up", "down", "left", "right", "select", "guide", "menu", "home"
     )
 
     @Volatile
