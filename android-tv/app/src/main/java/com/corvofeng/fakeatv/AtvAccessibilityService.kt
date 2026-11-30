@@ -55,11 +55,21 @@ class AtvAccessibilityService : AccessibilityService() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                     svc.windows?.forEach { w -> w.root?.let { roots.add(it) } }
                 }
-                val hit = roots.any { root ->
+                // v1.5.15: relax the predicate. The original required BOTH
+                // pkg==systemui AND a recents node in the same root; on MiTV4A
+                // the active root may be the launcher while the panel window
+                // is only reachable via getWindows(). Accept either signal and
+                // log every root so the real window layout is observable.
+                var hit = false
+                for (root in roots) {
                     val pkg = root.packageName?.toString() ?: ""
-                    pkg == RECENTS_PACKAGE && containsRecentsNode(root, 0)
+                    val cls = root.className?.toString() ?: ""
+                    val hasRecents = containsRecentsNode(root, 0)
+                    val pkgMatch = pkg.contains("systemui") || pkg.contains("recents")
+                    Log.i(TAG, "panelProbe root: pkg=$pkg cls=$cls hasRecents=$hasRecents pkgMatch=$pkgMatch")
+                    if (hasRecents || pkgMatch) hit = true
                 }
-                Log.d(TAG, "isRecentsPanelActive=$hit (roots=${roots.size})")
+                Log.i(TAG, "isRecentsPanelActive=$hit (roots=${roots.size})")
                 hit
             } catch (e: Exception) {
                 Log.w(TAG, "isRecentsPanelActive failed", e)
@@ -142,8 +152,14 @@ class AtvAccessibilityService : AccessibilityService() {
         }
 
         private fun findFocusedNode(svc: AtvAccessibilityService): AccessibilityNodeInfo? {
-            svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { return it }
-            svc.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let { return it }
+            svc.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let {
+                Log.i(TAG, "findFocusedNode: via FOCUS_INPUT cls=${it.className}")
+                return it
+            }
+            svc.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.let {
+                Log.i(TAG, "findFocusedNode: via FOCUS_ACCESSIBILITY cls=${it.className}")
+                return it
+            }
             val roots = ArrayList<AccessibilityNodeInfo>()
             svc.rootInActiveWindow?.let { roots.add(it) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -151,8 +167,10 @@ class AtvAccessibilityService : AccessibilityService() {
             }
             for (root in roots) {
                 val found = findFocusedInTree(root, 0) ?: continue
+                Log.i(TAG, "findFocusedNode: via tree cls=${found.className} focusable=${found.isFocusable}")
                 return found
             }
+            Log.w(TAG, "findFocusedNode: none found (roots=${roots.size})")
             return null
         }
 
