@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **23 个提交**，当前接收端版本为 **1.5.12**（versionCode 17）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **24 个提交**，当前接收端版本为 **1.5.13**（versionCode 18）。
 
 ### 编译与下载
 
@@ -85,7 +85,7 @@
 | CH▲ / CH▼（借作音量 +/−） | 15 / 16 | channel_up/down | 24 / 25 | 原 166/167 在 MiTV 上 Unhandled |
 | 顶部中央 Menu | 17 | guide | 82 | 原 172 在 MiTV 上 Unhandled |
 | 静音 | 18 | mute | 164 | 已验证 |
-| 电源 | 19 | power | 26 | 在 MiTV4A 上无可见效果 |
+| 电源 | 19 | power | 26 | v1.5.13：无障碍开启时打开后台面板；否则 HTTP `code=26`（无可见效果） |
 
 - **v1.5.7 静音修复**：`onAudio()` 是状态回显，不是输入。v1.5.6 在 `on_button` 已发出 `164` 后又从 `onAudio` 回调二次注入，导致静音开了立刻关。现已移除 `onAudio()` 中的全部注入逻辑。
 
@@ -97,7 +97,10 @@
 
 **5. 保活唤醒桥（v1.5.12）**
 - MiTV4A 上应用可能处于 `stopped=true` 状态，`BOOT_COMPLETED` 因此到不了静态接收器。Starter 的兜底广播（`ACTION_USER_PRESENT`）被 ROM 拒绝（`Permission Denial: not allowed to send broadcast`）；同时 Starter 的 `findStartableServices()` 会跳过 `AtvService`（`exported=false`）和 `AtvAccessibilityService`（需要 `BIND_ACCESSIBILITY_SERVICE`）。
-- v1.5.12 新增 `StarterWakeService`：`exported=true`、无权限、无 intent-filter。Starter 通过 `PackageManager.GET_SERVICES` 发现它，用显式 `ComponentName` 启动；该服务随即按 `BootReceiver` 相同的 intent 契约拉起 `AtvService`，然后自行停止。`BootReceiver` 也改用同一公共方法，两条唤醒路径不会漂移。不启动 Activity，不引入无障碍依赖。
+- v1.5.12 新增 `StarterWakeService`：`exported=true`、无权限、无 intent-filter。Starter 通过 `PackageManager.GET_SERVICES` 发现它，用显式 `ComponentName` 启动；该服务随即按 `BootReceiver` 相同的 intent 契约拉起 `AtvService`，然后自行停止。`BootReceiver` 也改用同一公共方法，两条唤醒路径无法漂移。不启动 Activity，不引入无障碍依赖。
+
+**6. 电源键恢复打开后台面板（v1.5.13）**
+- `LocalAdbDriver` 使用的 dadb 会话在 MiTV4A 上无法完成 AUTH（2500 ms 握手超时），TVRemoteIME 的 IME 通道也到不了系统窗口，两者都无法发出 `input keyevent 187`。v1.5.13 恢复 v1.5.9 的做法：AUTO 模式下 `power` 优先调用 `AtvAccessibilityService.openRecents()`（`GLOBAL_ACTION_RECENTS`），服务未开启时回退 HTTP `code=26`。无障碍依赖**仅作用于电源键**，基础键仍 HTTP 优先。
 
 ### 版本历史（分支）
 
@@ -118,6 +121,7 @@
 | v1.5.10 | `2f2c9e1` | 移除 power→RECENTS；稳定版本 |
 | v1.5.11 | `8a441cd` | 导航键改走本机 ADB，使 RecentsPanel 内按键生效 |
 | v1.5.12 | `caa65fa` | 新增导出唤醒服务，供 Starter 保活拉起 AtvService |
+| v1.5.13 | `fae8014` | 通过无障碍恢复电源键打开后台面板 |
 
 ---
 

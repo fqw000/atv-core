@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **23 commits** on top of upstream `main`; current receiver version is **1.5.12** (versionCode 17).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **24 commits** on top of upstream `main`; current receiver version is **1.5.13** (versionCode 18).
 
 ### Build & download (fork)
 
@@ -85,7 +85,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | CH▲ / CH▼ (mapped to volume +/−) | 15 / 16 | channel_up/down | 24 / 25 | Original 166/167 are Unhandled on MiTV |
 | Top-center Menu | 17 | guide | 82 | Original 172 is Unhandled on MiTV |
 | Mute | 18 | mute | 164 | Verified |
-| Power | 19 | power | 26 | No visible effect on MiTV4A |
+| Power | 19 | power | 26 | v1.5.13: opens RecentsPanel via Accessibility Service when enabled; otherwise HTTP `code=26` (no visible effect) |
 
 - **v1.5.7 mute fix:** `onAudio()` is a state echo, not an input. v1.5.6 re-injected `164` from the `onAudio` callback after `on_button` had already sent it, toggling mute on then immediately off. All injection was removed from `onAudio()`.
 
@@ -98,6 +98,9 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 **5. Keep-alive wake bridge (v1.5.12)**
 - On MiTV4A the package can be left in `stopped=true` state, so `BOOT_COMPLETED` never reaches its static receiver. Starter's fallback broadcast (`ACTION_USER_PRESENT`) is rejected by the ROM (`Permission Denial: not allowed to send broadcast`), while Starter's `findStartableServices()` skips `AtvService` (`exported=false`) and `AtvAccessibilityService` (requires `BIND_ACCESSIBILITY_SERVICE`).
 - v1.5.12 adds `StarterWakeService`: `exported=true`, no permission, no intent filter. Starter discovers it through `PackageManager.GET_SERVICES`, starts it by explicit `ComponentName`; the service then starts `AtvService` with the same intent contract as `BootReceiver` and stops itself. `BootReceiver` now uses the same shared helper, so the two wake paths cannot drift. No Activity is launched and no accessibility dependency is introduced.
+
+**6. Power → RecentsPanel restored (v1.5.13)**
+- The dadb session used by `LocalAdbDriver` cannot complete AUTH on MiTV4A (2500 ms handshake timeout), and TVRemoteIME's IME channel cannot reach the system window; neither can deliver `input keyevent 187`. v1.5.13 restores the v1.5.9 approach: in AUTO mode, `power` calls `AtvAccessibilityService.openRecents()` (`GLOBAL_ACTION_RECENTS`) when the service is enabled, falling back to HTTP `code=26` otherwise. The accessibility dependency applies **only to the power key**; base keys remain HTTP-first.
 
 ### Version history (fork)
 
@@ -118,6 +121,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.10 | `2f2c9e1` | Remove power→RECENTS; stable build |
 | v1.5.11 | `8a441cd` | Route SystemUI navigation keys through local ADB so RecentsPanel responds |
 | v1.5.12 | `caa65fa` | Add exported wake service so Starter can keep AtvService alive |
+| v1.5.13 | `fae8014` | Restore power→RecentsPanel via accessibility |
 
 ---
 
