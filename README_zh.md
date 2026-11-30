@@ -115,7 +115,7 @@
 - 按住确定键 / DPAD_CENTER / OK（`_hidC:6`）400 ms 后，经 TVRemoteIME 发送 Android MENU（`code=82`），弹出与系统级长按完全相同的上下文菜单（移动 / 移到文件夹 / 从主屏幕隐藏 / 应用信息 / 开机时打开 / 卸载）。按下边沿取自已送达 `AtvService.onEvent` 的原始 `_hidC` 消息（`_hBtS:1`）。由于 `handle_control` 先发 `ControlMessage`、再由 `handle_hid_command` 发 `on_button`，抬起边沿会武装一个一次性抑制：紧随其后的 `on_button("select")` 在 `AtvService.onButton` 中被消费，避免误选菜单中当前高亮的项。短按不会达到 400 ms 阈值、不会被抑制，仍照常分发为 DPAD_CENTER（`code=23`），行为完全不变。
 - 为何不用真正的系统长按：反编译 `com.android.tvremoteime` 发现 HTTP 服务暴露 `/key`（down+up）、`/keydown`（仅 ACTION_DOWN）、`/keyup`（仅 ACTION_UP）三个端点，但三者都经 `InputConnection.sendKeyEvent()` 注入，永远到不了 WindowManager 的长按判定器——保持 `/keydown` 1.2 秒或连续 12 次均无法弹出菜单。而普通 `POST /key?code=82` 能精确复现该菜单（三次截图哈希一致）。全程不涉及 ADB、无障碍或 root。
 - 范围：仅确定键。播放/暂停键（`_hidC:14`，`play_pause`）保持标准 `KEYCODE_MEDIA_PLAY_PAUSE`（85）映射，不受影响；只有在用户显式把 `menuBindingButton=play_pause` 时才会改发 MENU。方向键长按仍不可行（固件不产生持续 DOWN，见第 8 节）。
-- 播放暂停键恢复原本功能：一次性迁移（`DeviceInfo.migrateLegacyMenuBinding`）清除旧版本遗留的 `play_pause`→MENU 绑定，开箱即恢复原生播放/暂停。迁移只执行一次，且不会覆盖用户之后在 App 内"设置 Menu 键"中自行设定的映射。
+- 播放暂停键：默认不映射（`none`），开箱即执行原生播放/暂停（85）。只有在 App 内"设置 Menu 键"中主动选择才会改映射为 MENU。
 - 页面标注移植版：主界面新增橙色标识"MiTV4A 移植版 <版本号> by wangqifei.eu.org"，与上游原版明确区分。
 
 ### 版本历史（分支）
