@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **24 个提交**，当前接收端版本为 **1.5.13**（versionCode 18）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **25 个提交**，当前接收端版本为 **1.5.14**（versionCode 19）。
 
 ### 编译与下载
 
@@ -102,6 +102,9 @@
 **6. 电源键恢复打开后台面板（v1.5.13）**
 - `LocalAdbDriver` 使用的 dadb 会话在 MiTV4A 上无法完成 AUTH（2500 ms 握手超时），TVRemoteIME 的 IME 通道也到不了系统窗口，两者都无法发出 `input keyevent 187`。v1.5.13 恢复 v1.5.9 的做法：AUTO 模式下 `power` 优先调用 `AtvAccessibilityService.openRecents()`（`GLOBAL_ACTION_RECENTS`），服务未开启时回退 HTTP `code=26`。无障碍依赖**仅作用于电源键**，基础键仍 HTTP 优先。
 
+**7. 面板内条件式导航（v1.5.14）**
+- 后台面板内 HTTP `/key` 到不了 SystemUI 窗口，本机 ADB 会话亦不可用。v1.5.14 增加的是**条件分支**：仅当检测到面板处于前台（`com.xiaomi.mitv.systemui` 窗口暴露 `recents_root` / `recents_container` 节点）时，导航键（up/down/left/right/select/guide/menu）才改走 `AtvAccessibilityService.navigateRecents()`，用 `focusSearch` + `ACTION_FOCUS` / `ACTION_CLICK`，menu 用 `GLOBAL_ACTION_BACK`。面板之外 HTTP 优先链路保持不变；**全局注入模式从不切换**，因此此前"A11Y 模式吞掉所有按键"的回归不会重现。焦点移动失败时返回 false 并回退原链路。该分支不使用 `input keyevent` 重试，因为应用 UID 没有 `INJECT_EVENTS` 权限。
+
 ### 版本历史（分支）
 
 | 版本 | commit | 摘要 |
@@ -122,6 +125,7 @@
 | v1.5.11 | `8a441cd` | 导航键改走本机 ADB，使 RecentsPanel 内按键生效 |
 | v1.5.12 | `caa65fa` | 新增导出唤醒服务，供 Starter 保活拉起 AtvService |
 | v1.5.13 | `fae8014` | 通过无障碍恢复电源键打开后台面板 |
+| v1.5.14 | `88c7688` | 后台面板内条件式无障碍焦点导航 |
 
 ---
 
