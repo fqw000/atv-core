@@ -149,7 +149,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.17 | `afcbb1f` | IR-style auto-repeat for direction/volume keys; double-tap HOME opens RecentsPanel |
 | v1.5.18 | `ffa2c58` | Restrict auto-repeat to volume keys (D-pad lacks sustained DOWN); document double-tap HOME |
 | v1.5.19 | `50e845e` | Long-press SELECT fires MENU(82) context menu; short tap unchanged |
-| v1.5.20 | `pending` | Mute fork label inline with title; compress layout to fit one 1920x1080 screen |
+| v1.5.20 | `20da223` | Mute fork label inline with title; compress layout to fit one 1920x1080 screen |
 
 ---
 
