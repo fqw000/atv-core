@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **30 个提交**，当前接收端版本为 **1.5.19**（versionCode 24）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **31 个提交**，当前接收端版本为 **1.5.20**（versionCode 25）。
 
 ### 编译与下载
 
@@ -116,7 +116,12 @@
 - 为何不用真正的系统长按：反编译 `com.android.tvremoteime` 发现 HTTP 服务暴露 `/key`（down+up）、`/keydown`（仅 ACTION_DOWN）、`/keyup`（仅 ACTION_UP）三个端点，但三者都经 `InputConnection.sendKeyEvent()` 注入，永远到不了 WindowManager 的长按判定器——保持 `/keydown` 1.2 秒或连续 12 次均无法弹出菜单。而普通 `POST /key?code=82` 能精确复现该菜单（三次截图哈希一致）。全程不涉及 ADB、无障碍或 root。
 - 范围：仅确定键。播放/暂停键（`_hidC:14`，`play_pause`）保持标准 `KEYCODE_MEDIA_PLAY_PAUSE`（85）映射，不受影响；只有在用户显式把 `menuBindingButton=play_pause` 时才会改发 MENU。方向键长按仍不可行（固件不产生持续 DOWN，见第 8 节）。
 - 播放暂停键：默认不映射（`none`），开箱即执行原生播放/暂停（85）。只有在 App 内"设置 Menu 键"中主动选择才会改映射为 MENU。
-- 页面标注移植版：主界面新增橙色标识"MiTV4A 移植版 <版本号> by wangqifei.eu.org"，与上游原版明确区分。
+- 页面标注移植版：主界面在标题同行以小号灰色文字显示"MiTV4A 移植版 <版本号> by wangqifei.eu.org"（无背景块），与上游原版明确区分且不额外占一行。
+
+**10. UI 适配 1920x1080 单屏显示（v1.5.20）**
+- 原先移植版标识是独立棕色色块（12dp 内边距 + 12dp 上边距，约 30dp 高），把底部按钮行挤出屏幕，MiTV4A 上需要向下滑动才能看全。现改为与标题同行的小号灰色文字（`#8E7C6E`，13sp），彻底去掉额外占行。
+- 压缩纵向节奏以适配 1920x1080 / density 320 的单屏：外边距 28→22dp、卡片内边距 20→18dp、卡片上边距 18→14dp、文本行间距 8–10→6–8dp。两行按钮与全部状态文字现在无需滑动即可完整显示。
+- 针对电视观看距离略微放大字号（标题 28→30sp、PIN 24→26sp、状态行 14–16→15–17sp、按钮 15sp），在 540dp 可视高度内保持可读性。
 
 ### 版本历史（分支）
 
@@ -144,6 +149,7 @@
 | v1.5.17 | `afcbb1f` | 方向键/音量键红外式长按重复；双击 HOME 打开后台面板 |
 | v1.5.18 | `ffa2c58` | 长按重复仅限音量键（方向键无持续 DOWN）；记录双击 HOME 验证结果 |
 | v1.5.19 | `50e845e` | 长按确定键弹出上下文菜单；App 页面标注移植版；播放暂停键恢复原本功能 |
+| v1.5.20 | `pending` | 弱化移植版标识并与标题同行；压缩布局适配 1920x1080 单屏 |
 
 ---
 

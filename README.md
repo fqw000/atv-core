@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **30 commits** on top of upstream `main`; current receiver version is **1.5.19** (versionCode 24).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **31 commits** on top of upstream `main`; current receiver version is **1.5.20** (versionCode 25).
 
 ### Build & download (fork)
 
@@ -116,7 +116,12 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 - Why not a true system long-press: decompiling `com.android.tvremoteime` shows the HTTP server exposes `/key` (down+up), `/keydown` (ACTION_DOWN only), and `/keyup` (ACTION_UP only). All three inject through `InputConnection.sendKeyEvent()`, which never reaches the WindowManager long-press recognizer — holding `/keydown` for 1.2 s or repeating it 12x did not open the menu. A plain `POST /key?code=82`, however, reproduces the menu exactly (three runs, identical screenshots). No ADB, accessibility, or root is involved.
 - Scope: SELECT only. The play/pause key (`_hidC:14`, `play_pause`) retains its standard `KEYCODE_MEDIA_PLAY_PAUSE` (85) mapping and is unaffected; it is only rewritten to MENU if the user explicitly configures `menuBindingButton=play_pause`. D-pad long-press remains impossible (firmware emits no sustained DOWN, see section 8).
 - Play/pause key: the default binding is `none`, so it performs its native play/pause (85) out of the box. Any remap to MENU is purely opt-in through the in-app "设置 Menu 键" chooser.
-- Fork identity in UI: the main page now shows an orange badge "MiTV4A 移植版 <version> by wangqifei.eu.org" with the live version name, so the port is clearly distinguishable from upstream.
+- Fork identity in UI: the main page shows the muted label "MiTV4A 移植版 <version> by wangqifei.eu.org" inline next to the title (small gray text, no background block), so the port is distinguishable from upstream without costing an extra row.
+
+**10. Fit the UI on one 1920x1080 screen (v1.5.20)**
+- The fork label was a standalone brown badge (12dp padding + 12dp top margin ≈ 30dp tall) that pushed the bottom button row off-screen and forced vertical scrolling on MiTV4A. It is now inline with the title as small muted gray text (`#8E7C6E`, 13sp), removing the extra row entirely.
+- Compressed vertical rhythm to fit the whole page in one screen at 1920x1080 / density 320: outer padding 28→22dp, card padding 20→18dp, card top margin 18→14dp, text-row margins 8–10→6–8dp. Both button rows and all status text are now visible without scrolling.
+- Scaled type up slightly for TV viewing distance (title 28→30sp, PIN 24→26sp, status lines 14–16→15–17sp, buttons 15sp) so the page reads comfortably on a TV while still fitting the 540dp viewport.
 
 ### Version history (fork)
 
@@ -144,6 +149,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.17 | `afcbb1f` | IR-style auto-repeat for direction/volume keys; double-tap HOME opens RecentsPanel |
 | v1.5.18 | `ffa2c58` | Restrict auto-repeat to volume keys (D-pad lacks sustained DOWN); document double-tap HOME |
 | v1.5.19 | `50e845e` | Long-press SELECT fires MENU(82) context menu; short tap unchanged |
+| v1.5.20 | `pending` | Mute fork label inline with title; compress layout to fit one 1920x1080 screen |
 
 ---
 
