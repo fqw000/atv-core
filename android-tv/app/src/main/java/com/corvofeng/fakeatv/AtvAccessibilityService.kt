@@ -77,6 +77,119 @@ class AtvAccessibilityService : AccessibilityService() {
             }
         }
 
+        /**
+         * v1.5.21: detect MiTV/Android's system "安装确认" (adb install
+         * confirmation) dialog. Measured on MiTV4A: it is a system_server
+         * TYPE_PHONE window (package=android, uid=1000) with
+         * FLAG_ALT_FOCUSABLE_IM | FLAG_LOCAL_FOCUS_MODE | FLAG_DIM_BEHIND,
+         * so TVRemoteIME's IME channel can never bind to it and HTTP /key
+         * is silently ignored. Its accessibility tree, however, is fully
+         * exposed (android:id/button1 "确定", button2 "取消", item_cb).
+         */
+        fun isInstallConfirmActive(): Boolean {
+            val svc = instance ?: return false
+            return try {
+                val roots = ArrayList<AccessibilityNodeInfo>()
+                svc.rootInActiveWindow?.let { roots.add(it) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    svc.windows?.forEach { w -> w.root?.let { roots.add(it) } }
+                }
+                val hit = roots.any { root ->
+                    "android" == root.packageName?.toString() &&
+                            findNodeInTree(root, "android:id/button1", "确定", 0) != null
+                }
+                Log.i(TAG, "isInstallConfirmActive=$hit (roots=${roots.size})")
+                hit
+            } catch (e: Exception) {
+                Log.w(TAG, "isInstallConfirmActive failed", e)
+                false
+            }
+        }
+
+        /**
+         * Drive the system install-confirm dialog purely via accessibility
+         * actions. Only translates the user's explicit button press into the
+         * matching dialog action; never auto-approves an installation.
+         * Returns false when no actionable node was found so KeyDispatcher
+         * can fall through to the original chain.
+         */
+        fun navigateInstallConfirm(name: String, isMappedToMenu: Boolean): Boolean {
+            val svc = instance ?: return false
+            val lower = name.lowercase().trim()
+            return try {
+                when {
+                    isMappedToMenu || lower == "menu" -> {
+                        val cancel = findNode(svc, "android:id/button2", "取消")
+                        val ok = cancel?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true ||
+                                LocalAdbDriver.sendKeyCode(4) // KEYCODE_BACK
+                        Log.i(TAG, "navigateInstallConfirm cancel -> $ok")
+                        ok
+                    }
+                    lower == "select" -> {
+                        val focused = findFocusedNode(svc)
+                        val ok = focused?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true ||
+                                LocalAdbDriver.sendKeyCode(23) // KEYCODE_DPAD_CENTER
+                        Log.i(TAG, "navigateInstallConfirm select -> $ok")
+                        ok
+                    }
+                    lower in setOf("up", "down", "left", "right") -> {
+                        val direction = when (lower) {
+                            "up" -> android.view.View.FOCUS_UP
+                            "down" -> android.view.View.FOCUS_DOWN
+                            "left" -> android.view.View.FOCUS_LEFT
+                            else -> android.view.View.FOCUS_RIGHT
+                        }
+                        val code = when (lower) {
+                            "up" -> 19
+                            "down" -> 20
+                            "left" -> 21
+                            else -> 22
+                        }
+                        val focused = findFocusedNode(svc)
+                        val next = focused?.focusSearch(direction)
+                        val ok = next?.performAction(AccessibilityNodeInfo.ACTION_FOCUS) == true ||
+                                LocalAdbDriver.sendKeyCode(code)
+                        Log.i(TAG, "navigateInstallConfirm $lower -> $ok")
+                        ok
+                    }
+                    else -> false
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "navigateInstallConfirm failed", e)
+                false
+            }
+        }
+
+        private fun findNode(svc: AtvAccessibilityService, id: String, text: String): AccessibilityNodeInfo? {
+            val roots = ArrayList<AccessibilityNodeInfo>()
+            svc.rootInActiveWindow?.let { roots.add(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                svc.windows?.forEach { w -> w.root?.let { roots.add(it) } }
+            }
+            for (root in roots) {
+                val found = findNodeInTree(root, id, text, 0) ?: continue
+                return found
+            }
+            return null
+        }
+
+        private fun findNodeInTree(
+            node: AccessibilityNodeInfo,
+            id: String,
+            text: String,
+            depth: Int
+        ): AccessibilityNodeInfo? {
+            if (depth > 8) return null
+            if (id == (node.viewIdResourceName ?: "") && text == (node.text?.toString() ?: "")) return node
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                val found = findNodeInTree(child, id, text, depth + 1)
+                if (found != null) return found
+                child.recycle()
+            }
+            return null
+        }
+
         private const val RECENTS_PACKAGE = "com.xiaomi.mitv.systemui"
 
         private fun containsRecentsNode(node: AccessibilityNodeInfo, depth: Int): Boolean {

@@ -36,6 +36,13 @@ object KeyDispatcher {
         "up", "down", "left", "right", "select", "guide", "menu", "home"
     )
 
+    // v1.5.21: navigation keys usable inside MiTV/Android's system
+    // "安装确认" (adb install confirmation) dialog, which rejects IME binding
+    // via FLAG_ALT_FOCUSABLE_IM and is only reachable through accessibility.
+    private val INSTALL_CONFIRM_KEYS = setOf(
+        "up", "down", "left", "right", "select", "menu"
+    )
+
     @Volatile
     var currentMode: InjectionMode = InjectionMode.AUTO
 
@@ -73,12 +80,23 @@ object KeyDispatcher {
 
         when (currentMode) {
             InjectionMode.AUTO -> {
+                // v1.5.21: system "安装确认" dialog (system_server TYPE_PHONE
+                // with FLAG_ALT_FOCUSABLE_IM | FLAG_LOCAL_FOCUS_MODE). HTTP/IME
+                // cannot reach it; verified that accessibility nodes are fully
+                // visible. Placed first so it intercepts only while the dialog
+                // is actually on screen, leaving all other paths unchanged.
+                if (lowerName in INSTALL_CONFIRM_KEYS &&
+                    AtvAccessibilityService.isInstallConfirmActive() &&
+                    AtvAccessibilityService.navigateInstallConfirm(lowerName, isMappedToMenu)
+                ) {
+                    executedEngine = "无障碍安装确认 (系统弹窗)"
+                }
                 // v1.5.13: power opens SystemUI's RecentsPanel through the
                 // accessibility service. This is the only path measured working
                 // on MiTV4A: dadb's AUTH handshake stalls, and TVRemoteIME's IME
                 // channel never reaches the system window. Falls through to the
                 // existing HTTP code=26 when the service is not enabled.
-                if (lowerName == "power" && AtvAccessibilityService.openRecents()) {
+                else if (lowerName == "power" && AtvAccessibilityService.openRecents()) {
                     executedEngine = "无障碍 RECENTS (后台UI)"
                 }
                 // v1.5.14: when the RecentsPanel is actually in the foreground,

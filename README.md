@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **31 commits** on top of upstream `main`; current receiver version is **1.5.20** (versionCode 25).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **32 commits** on top of upstream `main`; current receiver version is **1.5.21** (versionCode 26).
 
 ### Build & download (fork)
 
@@ -123,6 +123,10 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 - Compressed vertical rhythm to fit the whole page in one screen at 1920x1080 / density 320: outer padding 28→22dp, card padding 20→18dp, card top margin 18→14dp, text-row margins 8–10→6–8dp. Both button rows and all status text are now visible without scrolling.
 - Scaled type up slightly for TV viewing distance (title 28→30sp, PIN 24→26sp, status lines 14–16→15–17sp, buttons 15sp) so the page reads comfortably on a TV while still fitting the 540dp viewport.
 
+**11. Remote control inside the system "安装确认" dialog (v1.5.21)**
+- MiTV4A's adb-install confirmation is a `system_server` TYPE_PHONE window (`package=android`, uid 1000) with `FLAG_ALT_FOCUSABLE_IM | FLAG_LOCAL_FOCUS_MODE`. TVRemoteIME's IME channel cannot bind to it, so HTTP `/key` is silently ignored (measured).
+- When the dialog is detected, AUTO mode routes direction / SELECT / MENU through accessibility `focusSearch` + `ACTION_CLICK` (with local ADB `input keyevent` as fallback): D-pad moves focus among 确定 / 取消 / 应用到全部, SELECT clicks the focused button, MENU clicks 取消. Only explicit user presses are translated — no automatic approval.
+
 ### Version history (fork)
 
 | Version | commit | Summary |
@@ -150,6 +154,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.18 | `ffa2c58` | Restrict auto-repeat to volume keys (D-pad lacks sustained DOWN); document double-tap HOME |
 | v1.5.19 | `50e845e` | Long-press SELECT fires MENU(82) context menu; short tap unchanged |
 | v1.5.20 | `20da223` | Mute fork label inline with title; compress layout to fit one 1920x1080 screen |
+| v1.5.21 | — | Accessibility navigation inside system "安装确认" dialog (FLAG_ALT_FOCUSABLE_IM blocks IME) |
 
 ---
 

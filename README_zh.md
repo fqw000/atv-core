@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **31 个提交**，当前接收端版本为 **1.5.20**（versionCode 25）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **32 个提交**，当前接收端版本为 **1.5.21**（versionCode 26）。
 
 ### 编译与下载
 
@@ -123,6 +123,10 @@
 - 压缩纵向节奏以适配 1920x1080 / density 320 的单屏：外边距 28→22dp、卡片内边距 20→18dp、卡片上边距 18→14dp、文本行间距 8–10→6–8dp。两行按钮与全部状态文字现在无需滑动即可完整显示。
 - 针对电视观看距离略微放大字号（标题 28→30sp、PIN 24→26sp、状态行 14–16→15–17sp、按钮 15sp），在 540dp 可视高度内保持可读性。
 
+**11. 系统「安装确认」弹窗遥控支持（v1.5.21）**
+- MiTV4A 的 adb 安装确认弹窗是 `system_server` 的 TYPE_PHONE 窗口（`package=android`，uid 1000），带 `FLAG_ALT_FOCUSABLE_IM | FLAG_LOCAL_FOCUS_MODE`。TVRemoteIME 的 IME 通道无法绑定，HTTP `/key` 被静默忽略（已实测）。
+- 检测到该弹窗时，AUTO 模式将方向 / 确定 / 菜单键改为无障碍 `focusSearch` + `ACTION_CLICK`（本地 ADB `input keyevent` 作为兜底）：方向键在「确定 / 取消 / 应用到全部」间移动焦点，确定键点击当前焦点，菜单键点击「取消」。仅转译用户显式按键，绝不自动批准安装。
+
 ### 版本历史（分支）
 
 | 版本 | commit | 摘要 |
@@ -150,6 +154,7 @@
 | v1.5.18 | `ffa2c58` | 长按重复仅限音量键（方向键无持续 DOWN）；记录双击 HOME 验证结果 |
 | v1.5.19 | `50e845e` | 长按确定键弹出上下文菜单；App 页面标注移植版；播放暂停键恢复原本功能 |
 | v1.5.20 | `20da223` | 弱化移植版标识并与标题同行；压缩布局适配 1920x1080 单屏 |
+| v1.5.21 | — | 系统「安装确认」弹窗无障碍遥控（FLAG_ALT_FOCUSABLE_IM 屏蔽 IME） |
 
 ---
 
