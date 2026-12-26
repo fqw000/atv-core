@@ -70,6 +70,10 @@ object LocalAdbDriver {
 
     val isConnected = AtomicBoolean(false)
 
+    // Replay the first key that arrived while the AUTH handshake was still in
+    // progress, so enabling ADB mode does not swallow the initial press.
+    @Volatile private var pendingCmd: String? = null
+
     // Throttled reconnect probe: ADB may be turned on after boot, so detect it
     // within a few seconds without attempting a socket connect on every key press.
     private var lastConnectAttemptMs = 0L
@@ -94,6 +98,12 @@ object LocalAdbDriver {
     fun initAsync(callback: ((Boolean) -> Unit)? = null) {
         executor.execute {
             val ok = connectInternal()
+            if (ok) {
+                pendingCmd?.let { cmd ->
+                    pendingCmd = null
+                    execShell(cmd)
+                }
+            }
             callback?.invoke(ok)
         }
     }
@@ -215,6 +225,7 @@ object LocalAdbDriver {
      */
     private fun execShell(cmd: String): Boolean {
         if (!isConnected.get()) {
+            pendingCmd = cmd
             initAsync()
             return false
         }

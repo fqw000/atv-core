@@ -156,7 +156,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.20 | `20da223` | Mute fork label inline with title; compress layout to fit one 1920x1080 screen |
 | v1.5.21 | — | Accessibility navigation inside system "安装确认" dialog (FLAG_ALT_FOCUSABLE_IM blocks IME) |
 | v1.5.22 | — | Redesign MainActivity in light Google TV style: 4 icon buttons with focus labels, channel status cards, D-pad focusable event log |
-| v1.5.23 | — | Active TCP probe on port 9978 for HTTP/IME status with install hint; Google TV 10-foot typography and trimmed copy; transparent icons with red focus tint, 5th Help & About button/overlay; auto-publish signed APK to GitHub Release |
+| v1.5.23 | — | Active TCP probe on port 9978 for HTTP/IME status with install hint; Google TV 10-foot typography and trimmed copy; transparent icons with red focus tint, 5th Help & About button/overlay; OK in log opens full-log sheet, hardware remote ready by default; ADB status probe & first-key replay; auto-publish signed APK to GitHub Release |
 
 ---
 

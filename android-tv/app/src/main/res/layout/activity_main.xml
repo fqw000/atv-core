@@ -195,7 +195,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:background="@drawable/bg_ch_off"
+                android:background="@drawable/bg_ch_ok"
                 android:paddingTop="10dp"
                 android:paddingBottom="11dp"
                 android:paddingStart="12dp"
@@ -213,15 +213,15 @@
                         android:background="@drawable/bg_ch_icon"
                         android:padding="5dp"
                         android:src="@drawable/ic_ch_ir"
-                        android:tint="#B9C2B4" />
+                        android:tint="#48752C" />
 
                     <TextView
                         android:id="@+id/chHardwareState"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="end"
-                        android:text="不可用"
-                        android:textColor="#8B9786"
+                        android:text="就绪"
+                        android:textColor="#3A6322"
                         android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -230,7 +230,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:gravity="bottom"
-                    android:text="硬件红外"
+                    android:text="硬件遥控器"
                     android:textColor="#1F2A1A"
                     android:textSize="15sp"
                     android:textStyle="bold" />

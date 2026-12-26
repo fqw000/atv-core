@@ -63,6 +63,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lblMenuBinding: TextView
     private lateinit var lblHelp: TextView
 
+    private val LOG_MAX_LINES = 200
+    private val LOG_PREVIEW_LINES = 8
+
     private val logEntries = mutableListOf<String>()
     private var logSel = 0
     private var logFocused = false
@@ -90,6 +93,9 @@ class MainActivity : AppCompatActivity() {
                 probing = true
                 Thread {
                     HttpKeyDriver.probe()
+                    // Throttled ADB reconnect probe (5s inside LocalAdbDriver) so
+                    // the channel card detects ADB enabled after boot.
+                    LocalAdbDriver.isConnectedOrRetry()
                     runOnUiThread {
                         probing = false
                         updateUi()
@@ -267,12 +273,13 @@ class MainActivity : AppCompatActivity() {
             val down = event.action == KeyEvent.ACTION_DOWN
             if (infoSheet) {
                 when (event.keyCode) {
-                    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU -> {
+                    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU,
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                         if (down) dismissConfigSheet()
                         return true
                     }
-                    KeyEvent.KEYCODE_DPAD_UP -> { infoScroll?.scrollBy(0, -80); return true }
-                    KeyEvent.KEYCODE_DPAD_DOWN -> { infoScroll?.scrollBy(0, 80); return true }
+                    KeyEvent.KEYCODE_DPAD_UP -> { infoScroll?.scrollBy(0, -88); return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { infoScroll?.scrollBy(0, 88); return true }
                     else -> return true
                 }
             }
@@ -300,7 +307,11 @@ class MainActivity : AppCompatActivity() {
                     if (down) btnHelp.requestFocus()
                     return true
                 }
-                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> return true
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                    if (down) showFullLogSheet()
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> return true
             }
         } else if (down && event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
             // D-pad down from the last row of icon buttons enters the log area
@@ -314,7 +325,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun moveLogSelection(delta: Int) {
         if (logEntries.isEmpty()) return
-        logSel = (logSel + delta).coerceIn(0, logEntries.size - 1)
+        logSel = (logSel + delta).coerceIn(0, minOf(LOG_PREVIEW_LINES, logEntries.size) - 1)
         refreshLogSelection()
     }
 
@@ -323,7 +334,7 @@ class MainActivity : AppCompatActivity() {
             logSelBar.visibility = View.GONE
             return
         }
-        logSel = logSel.coerceIn(0, logEntries.size - 1)
+        logSel = logSel.coerceIn(0, minOf(LOG_PREVIEW_LINES, logEntries.size) - 1)
         val lineHeight = tvLog.lineHeight.toFloat()
         if (lineHeight <= 0f) {
             logSelBar.visibility = View.GONE
@@ -519,6 +530,42 @@ class MainActivity : AppCompatActivity() {
         card.addView(hint)
     }
 
+    /** Full event-log overlay triggered by OK while the log area is focused. */
+    private fun showFullLogSheet() {
+        dismissConfigSheet()
+        infoSheet = true
+        val (_, card) = buildOverlaySheet()
+        val ctx = this
+        val d = resources.displayMetrics.density
+
+        card.addView(TextView(ctx).apply {
+            text = "完整事件日志（最近 ${logEntries.size} 条）"
+            textSize = 20f
+            setTextColor(0xFF1F2A1A.toInt())
+            setPadding(0, 0, 0, 16)
+        })
+        val scroll = ScrollView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams((820 * d).toInt(), (370 * d).toInt())
+            setBackgroundResource(R.drawable.bg_logbox)
+        }
+        scroll.addView(TextView(ctx).apply {
+            text = if (logEntries.isEmpty()) "暂无事件" else logEntries.joinToString("\n")
+            textSize = 12f
+            setTextColor(0xFF5A6754.toInt())
+            setLineSpacing(3f, 1f)
+            setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            typeface = android.graphics.Typeface.MONOSPACE
+        })
+        infoScroll = scroll
+        card.addView(scroll)
+        card.addView(TextView(ctx).apply {
+            text = "↑↓ 滚动   •   OK / 返回 关闭"
+            textSize = 11f
+            setTextColor(0xFF8B9786.toInt())
+            setPadding(0, 14, 0, 0)
+        })
+    }
+
     private fun startAtvService() {
         val deviceName = DeviceInfo.getDeviceName(this)
         val intent = Intent(this, AtvService::class.java).apply {
@@ -588,13 +635,13 @@ class MainActivity : AppCompatActivity() {
             InjectionMode.A11Y -> "仅无障碍"
         }
 
-        val hwOk = RemoteController.isHardwareAvailable
         val httpOk = HttpKeyDriver.available
         val accessOk = AtvAccessibilityService.isServiceRunning
         val adbOk = LocalAdbDriver.isConnected.get()
         val lastUsed = KeyDispatcher.lastUsedEngine
 
-        setChannelState(chHardware, null, chHardwareState, if (hwOk) 2 else 0, if (hwOk) "就绪" else "不可用")
+        // MiTV4A virtually always has an IR/BT remote; show ready by default.
+        setChannelState(chHardware, null, chHardwareState, 2, "就绪")
         setChannelState(chHttp, icHttp, chHttpState, if (httpOk) 2 else 3, if (httpOk) "已连接" else "未检测到")
         setChannelState(chA11y, icA11y, chA11yState, if (accessOk) 2 else 0, if (accessOk) "就绪" else "关闭")
         setChannelState(chAdb, icAdb, chAdbState, if (adbOk) 2 else 0, if (adbOk) "已连" else "断开")
@@ -679,12 +726,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun appendLog(line: String) {
         logEntries.add(0, line)
-        if (logEntries.size > 15) {
+        if (logEntries.size > LOG_MAX_LINES) {
             logEntries.removeLast()
         }
         logSel = 0
-        tvLog.text = logEntries.joinToString("\n")
-        tvLogCount.text = "最近 ${logEntries.size} 条事件"
+        tvLog.text = logEntries.take(LOG_PREVIEW_LINES).joinToString("\n")
+        tvLogCount.text = "共 ${logEntries.size} 条 · OK 查看完整"
         refreshLogSelection()
     }
 
