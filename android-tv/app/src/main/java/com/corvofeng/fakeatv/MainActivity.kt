@@ -477,14 +477,14 @@ class MainActivity : AppCompatActivity() {
             this.text = text
             textSize = 15f
             setTextColor(0xFF3A6322.toInt())
-            textStyle = android.graphics.Typeface.BOLD
+            typeface = android.graphics.Typeface.BOLD
             setPadding(0, 10, 0, 6)
         }
         fun body(text: String) = TextView(ctx).apply {
             this.text = text
             textSize = 13f
             setTextColor(0xFF5A6754.toInt())
-            lineSpacingExtra = 4f
+            setLineSpacing(4f, 1f)
             setPadding(0, 0, 0, 6)
         }
         content.addView(heading("apple 遥控器依赖："))
@@ -499,7 +499,12 @@ class MainActivity : AppCompatActivity() {
 
         content.addView(heading("关于"))
         content.addView(body("ATVRemote"))
-        content.addView(body("版本号：${BuildConfig.VERSION_NAME}"))
+        val versionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+        } catch (_: Exception) {
+            "unknown"
+        }
+        content.addView(body("版本号：$versionName"))
         content.addView(body("移植版：fqw000/atv-core/tree:mitv4a-stable"))
         content.addView(body("核心atv-core：corvofeng/atv-core @//wangqifei.eu.org/"))
         scroll.addView(content)
