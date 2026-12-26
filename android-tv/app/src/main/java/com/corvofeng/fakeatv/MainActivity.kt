@@ -27,7 +27,6 @@ import androidx.appcompat.app.AppCompatActivity
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvStatus: TextView
-    private lateinit var tvForkBadge: TextView
     private lateinit var tvIp: TextView
     private lateinit var tvPin: TextView
     private lateinit var tvMenuBinding: TextView
@@ -118,8 +117,6 @@ class MainActivity : AppCompatActivity() {
         HttpKeyDriver.probe()
 
         tvStatus = findViewById(R.id.tvStatus)
-        tvForkBadge = findViewById(R.id.tvForkBadge)
-        tvForkBadge.text = "15.21@wangqifei.eu.org"
         tvIp = findViewById(R.id.tvIp)
         tvPin = findViewById(R.id.tvPin)
         tvHttpNotice = findViewById(R.id.tvHttpNotice)

@@ -30,15 +30,6 @@
                 android:textColor="#3A6322"
                 android:textSize="24sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvForkBadge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="15.21@wangqifei.eu.org"
-                android:textColor="#8B9786"
-                android:textSize="11sp"
-                android:fontFamily="monospace" />
         </LinearLayout>
 
         <TextView
