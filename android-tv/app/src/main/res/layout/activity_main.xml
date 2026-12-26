@@ -663,7 +663,7 @@
                         android:textColor="#D92B1C"
                         android:textSize="13sp"
                         android:textStyle="bold"
-                        android:visibility="gone" />
+                        android:visibility="invisible" />
 
                     <TextView
                         android:id="@+id/lblInjectionMode"
@@ -675,7 +675,7 @@
                         android:textColor="#D92B1C"
                         android:textSize="13sp"
                         android:textStyle="bold"
-                        android:visibility="gone" />
+                        android:visibility="invisible" />
 
                     <TextView
                         android:id="@+id/lblMenuBinding"
@@ -687,7 +687,7 @@
                         android:textColor="#D92B1C"
                         android:textSize="13sp"
                         android:textStyle="bold"
-                        android:visibility="gone" />
+                        android:visibility="invisible" />
 
                     <TextView
                         android:id="@+id/lblHelp"
@@ -699,7 +699,7 @@
                         android:textColor="#D92B1C"
                         android:textSize="13sp"
                         android:textStyle="bold"
-                        android:visibility="gone" />
+                        android:visibility="invisible" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

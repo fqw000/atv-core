@@ -163,7 +163,9 @@ class MainActivity : AppCompatActivity() {
         val labels = iconButtons.map { it.second }
         iconButtons.forEach { (btn, lbl, _) ->
             btn.setOnFocusChangeListener { _, hasFocus ->
-                labels.forEach { it.visibility = View.GONE }
+                // INVISIBLE (not GONE) keeps every label's weight=1 column, so
+                // the shown label stays aligned under its focused icon button.
+                labels.forEach { it.visibility = View.INVISIBLE }
                 if (hasFocus) lbl.visibility = View.VISIBLE
             }
             btn.setOnClickListener { it.requestFocus() }
