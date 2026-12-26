@@ -30,7 +30,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvForkBadge: TextView
     private lateinit var tvIp: TextView
     private lateinit var tvPin: TextView
-    private lateinit var tvHttpHint: TextView
     private lateinit var tvMenuBinding: TextView
     private lateinit var tvInjectionMode: TextView
     private lateinit var tvDriverStatus: TextView
@@ -123,7 +122,6 @@ class MainActivity : AppCompatActivity() {
         tvForkBadge.text = "15.21@wangqifei.eu.org"
         tvIp = findViewById(R.id.tvIp)
         tvPin = findViewById(R.id.tvPin)
-        tvHttpHint = findViewById(R.id.tvHttpHint)
         tvHttpNotice = findViewById(R.id.tvHttpNotice)
         tvMenuBinding = findViewById(R.id.tvMenuBinding)
         tvInjectionMode = findViewById(R.id.tvInjectionMode)
@@ -600,8 +598,6 @@ class MainActivity : AppCompatActivity() {
         setChannelState(chAdb, icAdb, chAdbState, if (adbOk) 2 else 0, if (adbOk) "已连" else "断开")
 
         tvHttpNotice.visibility = if (httpOk) View.GONE else View.VISIBLE
-        tvHttpHint.text = if (httpOk) "TVRemoteIME 已就绪" else "未检测到 TVRemoteIME"
-        tvHttpHint.setTextColor(if (httpOk) 0xFF3A6322.toInt() else 0xFFC62819.toInt())
 
         tvEffective.text = if (lastUsed == "未执行") "等待首个按键" else lastUsed
         refreshLogSelection()

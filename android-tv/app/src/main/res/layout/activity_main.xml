@@ -94,20 +94,10 @@
                 android:gravity="center_vertical">
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:text="配对码 · PIN"
                     android:textColor="#48752C"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvHttpHint"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="TVRemoteIME 未就绪"
-                    android:textColor="#C62819"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -561,14 +551,14 @@
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="48dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
 
                     <FrameLayout
                         android:id="@+id/btnToggle"
                         android:layout_width="0dp"
-                        android:layout_height="62dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:focusable="true"
                         android:background="@drawable/bg_btn"
@@ -585,7 +575,7 @@
                     <FrameLayout
                         android:id="@+id/btnAccessibility"
                         android:layout_width="0dp"
-                        android:layout_height="62dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:focusable="true"
                         android:background="@drawable/bg_btn"
@@ -602,7 +592,7 @@
                     <FrameLayout
                         android:id="@+id/btnInjectionMode"
                         android:layout_width="0dp"
-                        android:layout_height="62dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:focusable="true"
                         android:background="@drawable/bg_btn"
@@ -619,7 +609,7 @@
                     <FrameLayout
                         android:id="@+id/btnMenuBinding"
                         android:layout_width="0dp"
-                        android:layout_height="62dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:focusable="true"
                         android:background="@drawable/bg_btn"
@@ -636,7 +626,7 @@
                     <FrameLayout
                         android:id="@+id/btnHelp"
                         android:layout_width="0dp"
-                        android:layout_height="62dp"
+                        android:layout_height="48dp"
                         android:layout_weight="1"
                         android:focusable="true"
                         android:background="@drawable/bg_btn"
@@ -654,7 +644,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="2dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
 
