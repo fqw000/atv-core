@@ -42,7 +42,7 @@ Prefer to build it yourself? See [Build from source](#build-from-source).
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **32 commits** on top of upstream `main`; current receiver version is **1.5.21** (versionCode 26).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **33 commits** on top of upstream `main`; current receiver version is **1.5.22** (versionCode 27).
 
 ### Build & download (fork)
 
@@ -155,6 +155,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.19 | `50e845e` | Long-press SELECT fires MENU(82) context menu; short tap unchanged |
 | v1.5.20 | `20da223` | Mute fork label inline with title; compress layout to fit one 1920x1080 screen |
 | v1.5.21 | — | Accessibility navigation inside system "安装确认" dialog (FLAG_ALT_FOCUSABLE_IM blocks IME) |
+| v1.5.22 | — | Redesign MainActivity in light Google TV style: 4 icon buttons with focus labels, channel status cards, D-pad focusable event log |
 
 ---
 

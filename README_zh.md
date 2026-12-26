@@ -42,7 +42,7 @@
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **32 个提交**，当前接收端版本为 **1.5.21**（versionCode 26）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **33 个提交**，当前接收端版本为 **1.5.22**（versionCode 27）。
 
 ### 编译与下载
 
@@ -155,6 +155,7 @@
 | v1.5.19 | `50e845e` | 长按确定键弹出上下文菜单；App 页面标注移植版；播放暂停键恢复原本功能 |
 | v1.5.20 | `20da223` | 弱化移植版标识并与标题同行；压缩布局适配 1920x1080 单屏 |
 | v1.5.21 | — | 系统「安装确认」弹窗无障碍遥控（FLAG_ALT_FOCUSABLE_IM 屏蔽 IME） |
+| v1.5.22 | — | 重写 MainActivity 为亮色 Google TV 风格：4 图标按钮（焦点浮出文字）、通道状态卡、D-pad 可聚焦事件日志 |
 
 ---
 
