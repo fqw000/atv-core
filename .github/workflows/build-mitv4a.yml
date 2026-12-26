@@ -67,6 +67,7 @@ jobs:
 
           VERSION=$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' android-tv/app/build.gradle.kts | head -n1)
           [ -z "$VERSION" ] && VERSION="unknown"
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
           OUT="FakeAtv-release-${VERSION}.apk"
 
           "$BT/zipalign" -f -p 4 "$UNSIGNED" /tmp/aligned.apk
@@ -90,3 +91,23 @@ jobs:
           name: FakeAtv-mitv4a-APK
           path: FakeAtv-release-*.apk
           retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mitv4a-stable
+          name: FakeAtv mitv4a · ${{ env.VERSION }}
+          body: |
+            Signed APK for Xiaomi MiTV 4A (Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a).
+
+            Version: `${{ env.VERSION }}`
+            Commit: `${{ github.sha }}`
+
+            Dependencies: TVRemoteIME (`newPersonKing/TVRemoteIME`, HTTP 127.0.0.1:9978) recommended; Accessibility for system windows; ADB optional.
+          files: FakeAtv-release-*.apk
+          allowUpdates: true
+          overwrite_files: true
+          make_latest: true
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

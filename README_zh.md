@@ -36,13 +36,13 @@
 
 想自己编译？见[从源码构建](#从源码构建)。
 
-> **MiTV4A 分支用户：** 上表指向上游 Release。本分支的签名 APK 以 GitHub Actions artifact（`FakeAtv-mitv4a-APK`）形式发布在 `mitv4a-stable` 分支，见[编译与下载](#编译与下载)。
+> **MiTV4A 分支用户：** 上表指向上游 Release。本分支的签名 APK 在每次 CI 构建后自动发布到 [mitv4a-stable Release](https://github.com/fqw000/atv-core/releases/tag/mitv4a-stable)，同时保留 Actions artifact（`FakeAtv-mitv4a-APK`），见[编译与下载](#编译与下载)。
 
 ---
 
 ## MiTV4A 分支改动
 
-本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **33 个提交**，当前接收端版本为 **1.5.22**（versionCode 27）。
+本分支是 Android 接收端针对**小米电视 4A**（MiTV4A，Android 6.0.1 / API 23，arm64-v8a + armeabi-v7a）的设备移植。macOS / Windows 遥控端代码与上游保持一致。`mitv4a-stable` 相对上游 `main` 共 **34 个提交**，当前接收端版本为 **1.5.23**（versionCode 28）。
 
 ### 编译与下载
 
@@ -50,12 +50,12 @@
 | :--- | :--- |
 | 分支 | `mitv4a-stable` |
 | CI 工作流 | `.github/workflows/build-mitv4a.yml`，推送到 `mitv4a` / `mitv4a-stable` 时触发 |
-| 产物 | `FakeAtv-mitv4a-APK` → `FakeAtv-release-<版本>-mitv4a.apk` |
+| 产物 | `FakeAtv-mitv4a-APK` → `FakeAtv-release-<版本>-mitv4a.apk`，并自动发布到 `mitv4a-stable` Release |
 | 签名 | 在 Actions 内执行 `zipalign` + `apksigner`（v1/v2/v3），证书 `CN=mitv4a-port` |
 | 必需 Secrets | `KEYSTORE_B64`、`KEYSTORE_PASS`、`KEY_ALIAS` |
 | 目标 ABI | API 23；`arm64-v8a`、`armeabi-v7a` |
 
-签名密钥**不在仓库中**，CI 从 `KEYSTORE_B64` 解码。因此安装包从工作流 artifact 获取，而非带标签的 GitHub Release。
+签名密钥**不在仓库中**，CI 从 `KEYSTORE_B64` 解码。构建成功后 `softprops/action-gh-release` 将签名 APK 自动更新到 `mitv4a-stable` 标签的 GitHub Release（`make_latest: true`），也可从工作流 artifact 获取。
 
 ### 具体改动
 
@@ -156,6 +156,7 @@
 | v1.5.20 | `20da223` | 弱化移植版标识并与标题同行；压缩布局适配 1920x1080 单屏 |
 | v1.5.21 | — | 系统「安装确认」弹窗无障碍遥控（FLAG_ALT_FOCUSABLE_IM 屏蔽 IME） |
 | v1.5.22 | — | 重写 MainActivity 为亮色 Google TV 风格：4 图标按钮（焦点浮出文字）、通道状态卡、D-pad 可聚焦事件日志 |
+| v1.5.23 | — | 9978 端口主动探测 HTTP/IME 状态并显示安装提示；Google TV 10-foot 字号放大与说明精简；透明图标 + 红色焦点态、新增「帮助与关于」浮层；CI 自动发布签名 APK 到 GitHub Release |
 
 ---
 

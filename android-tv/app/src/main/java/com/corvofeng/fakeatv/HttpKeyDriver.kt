@@ -3,6 +3,8 @@ package com.corvofeng.fakeatv
 import android.content.Context
 import android.util.Log
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicBoolean
@@ -64,6 +66,11 @@ object HttpKeyDriver {
 
     val lastOk = AtomicBoolean(false)
 
+    /** True when the loopback HTTP/IME endpoint is listening (active probe). */
+    @Volatile
+    var available: Boolean = false
+        private set
+
     @Volatile
     var lastError: String = ""
         private set
@@ -112,6 +119,29 @@ object HttpKeyDriver {
      */
     fun sendRawCode(code: Int): Boolean = postKey(code)
 
+    /**
+     * Non-invasive liveness probe of the TVRemoteIME HTTP endpoint.
+     * A TCP connect is enough: it injects no key and makes no assumption about
+     * the server's GET behaviour, so the UI can show the real HTTP/IME state
+     * on launch instead of a stale "未测试" before the first button press.
+     */
+    fun probe(): Boolean {
+        var sock: Socket? = null
+        return try {
+            sock = Socket()
+            sock.connect(InetSocketAddress(host, port), 500)
+            available = true
+            lastError = ""
+            true
+        } catch (e: Exception) {
+            available = false
+            lastError = e.message ?: e.javaClass.simpleName
+            false
+        } finally {
+            try { sock?.close() } catch (_: Exception) { }
+        }
+    }
+
     private fun postKey(code: Int): Boolean {
         var conn: HttpURLConnection? = null
         return try {
@@ -127,11 +157,13 @@ object HttpKeyDriver {
             conn.outputStream.use { it.write(payload) }
             val rc = conn.responseCode
             val ok = rc in 200..299
+            available = true
             lastOk.set(ok)
             lastError = if (ok) "" else "HTTP $rc"
             if (!ok) Log.w(TAG, "POST /key code=$code -> HTTP $rc")
             ok
         } catch (e: Exception) {
+            available = false
             lastOk.set(false)
             lastError = e.message ?: e.javaClass.simpleName
             Log.w(TAG, "POST /key code=$code failed: $lastError")
@@ -142,5 +174,5 @@ object HttpKeyDriver {
     }
 
     fun describe(): String =
-        if (lastOk.get()) "HTTP[●已连]" else "HTTP[○失败:${lastError.ifBlank { "未测试" }}]"
+        if (lastOk.get()) "HTTP[●已连]" else "HTTP[○未检测到:${lastError.ifBlank { "TVRemoteIME 未运行" }}]"
 }

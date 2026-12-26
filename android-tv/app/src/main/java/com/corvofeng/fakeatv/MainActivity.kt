@@ -5,14 +5,18 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -26,14 +30,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvForkBadge: TextView
     private lateinit var tvIp: TextView
     private lateinit var tvPin: TextView
-    private lateinit var tvAccessibility: TextView
+    private lateinit var tvHttpHint: TextView
     private lateinit var tvMenuBinding: TextView
     private lateinit var tvInjectionMode: TextView
     private lateinit var tvDriverStatus: TextView
     private lateinit var tvEffective: TextView
     private lateinit var tvLog: TextView
     private lateinit var tvLogCount: TextView
-    private lateinit var tvLogHint: TextView
+    private lateinit var tvHttpNotice: View
     private lateinit var logBox: FrameLayout
     private lateinit var logScroll: ScrollView
     private lateinit var logSelBar: View
@@ -42,19 +46,24 @@ class MainActivity : AppCompatActivity() {
     private lateinit var chHardwareState: TextView
     private lateinit var chHttp: LinearLayout
     private lateinit var chHttpState: TextView
+    private lateinit var icHttp: ImageView
     private lateinit var chA11y: LinearLayout
     private lateinit var chA11yState: TextView
+    private lateinit var icA11y: ImageView
     private lateinit var chAdb: LinearLayout
     private lateinit var chAdbState: TextView
+    private lateinit var icAdb: ImageView
 
     private lateinit var btnToggle: View
     private lateinit var btnAccessibility: View
     private lateinit var btnInjectionMode: View
     private lateinit var btnMenuBinding: View
+    private lateinit var btnHelp: View
     private lateinit var lblToggle: TextView
     private lateinit var lblAccessibility: TextView
     private lateinit var lblInjectionMode: TextView
     private lateinit var lblMenuBinding: TextView
+    private lateinit var lblHelp: TextView
 
     private val logEntries = mutableListOf<String>()
     private var logSel = 0
@@ -71,6 +80,27 @@ class MainActivity : AppCompatActivity() {
     private var configItems: List<String> = emptyList()
     private var configSelected = 0
     private var configOnSelect: ((Int) -> Unit)? = null
+    private var infoSheet = false
+    private var infoScroll: ScrollView? = null
+
+    // Active HTTP/IME probe: keeps the channel card truthful before the first key.
+    private val probeHandler = Handler(Looper.getMainLooper())
+    private var probing = false
+    private val probeRunnable = object : Runnable {
+        override fun run() {
+            if (!probing) {
+                probing = true
+                Thread {
+                    HttpKeyDriver.probe()
+                    runOnUiThread {
+                        probing = false
+                        updateUi()
+                    }
+                }.start()
+            }
+            probeHandler.postDelayed(this, 2500L)
+        }
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -86,20 +116,21 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         KeyDispatcher.init(this)
+        HttpKeyDriver.probe()
 
         tvStatus = findViewById(R.id.tvStatus)
         tvForkBadge = findViewById(R.id.tvForkBadge)
         tvForkBadge.text = "15.21@wangqifei.eu.org"
         tvIp = findViewById(R.id.tvIp)
         tvPin = findViewById(R.id.tvPin)
-        tvAccessibility = findViewById(R.id.tvAccessibility)
+        tvHttpHint = findViewById(R.id.tvHttpHint)
+        tvHttpNotice = findViewById(R.id.tvHttpNotice)
         tvMenuBinding = findViewById(R.id.tvMenuBinding)
         tvInjectionMode = findViewById(R.id.tvInjectionMode)
         tvDriverStatus = findViewById(R.id.tvDriverStatus)
         tvEffective = findViewById(R.id.tvEffective)
         tvLog = findViewById(R.id.tvLog)
         tvLogCount = findViewById(R.id.tvLogCount)
-        tvLogHint = findViewById(R.id.tvLogHint)
         logBox = findViewById(R.id.logBox)
         logScroll = findViewById(R.id.logScroll)
         logSelBar = findViewById(R.id.logSelBar)
@@ -108,26 +139,32 @@ class MainActivity : AppCompatActivity() {
         chHardwareState = findViewById(R.id.chHardwareState)
         chHttp = findViewById(R.id.chHttp)
         chHttpState = findViewById(R.id.chHttpState)
+        icHttp = findViewById(R.id.icHttp)
         chA11y = findViewById(R.id.chA11y)
         chA11yState = findViewById(R.id.chA11yState)
+        icA11y = findViewById(R.id.icA11y)
         chAdb = findViewById(R.id.chAdb)
         chAdbState = findViewById(R.id.chAdbState)
+        icAdb = findViewById(R.id.icAdb)
 
         btnToggle = findViewById(R.id.btnToggle)
         btnAccessibility = findViewById(R.id.btnAccessibility)
         btnInjectionMode = findViewById(R.id.btnInjectionMode)
         btnMenuBinding = findViewById(R.id.btnMenuBinding)
+        btnHelp = findViewById(R.id.btnHelp)
         lblToggle = findViewById(R.id.lblToggle)
         lblAccessibility = findViewById(R.id.lblAccessibility)
         lblInjectionMode = findViewById(R.id.lblInjectionMode)
         lblMenuBinding = findViewById(R.id.lblMenuBinding)
+        lblHelp = findViewById(R.id.lblHelp)
 
         // Icon button focus -> show bottom label, hide others
         val iconButtons = listOf(
             Triple(btnToggle, lblToggle, "停止服务"),
             Triple(btnAccessibility, lblAccessibility, "无障碍设置"),
             Triple(btnInjectionMode, lblInjectionMode, "切换注入模式"),
-            Triple(btnMenuBinding, lblMenuBinding, "设置 Menu 键")
+            Triple(btnMenuBinding, lblMenuBinding, "设置 Menu 键"),
+            Triple(btnHelp, lblHelp, "帮助与关于")
         )
         val labels = iconButtons.map { it.second }
         iconButtons.forEach { (btn, lbl, _) ->
@@ -139,12 +176,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnMenuBinding.setOnClickListener {
+            btnMenuBinding.requestFocus()
             showMenuBindingSheet()
         }
         btnInjectionMode.setOnClickListener {
+            btnInjectionMode.requestFocus()
             showInjectionModeSheet()
         }
+        btnHelp.setOnClickListener {
+            btnHelp.requestFocus()
+            showHelpSheet()
+        }
         btnToggle.setOnClickListener {
+            btnToggle.requestFocus()
             if (AtvService.isRunningInApp(this)) {
                 val intent = Intent(this, AtvService::class.java).apply {
                     action = AtvService.ACTION_STOP
@@ -156,6 +200,7 @@ class MainActivity : AppCompatActivity() {
             btnToggle.postDelayed({ updateUi() }, 500)
         }
         btnAccessibility.setOnClickListener {
+            btnAccessibility.requestFocus()
             if (RemoteController.isHardwareAvailable) {
                 Toast.makeText(this, "Hardware remote driver (/dev/input/event0) is active!\nNo accessibility service needed.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
@@ -183,7 +228,6 @@ class MainActivity : AppCompatActivity() {
 
         logBox.setOnFocusChangeListener { _, hasFocus ->
             logFocused = hasFocus
-            tvLogHint.setTextColor(if (hasFocus) 0xFF48752C.toInt() else 0xFF8B9786.toInt())
             refreshLogSelection()
         }
         logBox.setOnClickListener { logBox.requestFocus() }
@@ -203,11 +247,13 @@ class MainActivity : AppCompatActivity() {
         } else {
             registerReceiver(receiver, filter)
         }
+        probeHandler.post(probeRunnable)
         updateUi()
     }
 
     override fun onPause() {
         super.onPause()
+        probeHandler.removeCallbacks(probeRunnable)
         unregisterReceiver(receiver)
     }
 
@@ -217,13 +263,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Single-window key handling: config chooser first, then log focus navigation.
+     * Single-window key handling: overlay first, then log focus navigation.
      * Consumes navigation keys while the sheet is open so they never leak to
      * the underlying buttons; both injected keys and the IR remote arrive here.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (configSheet != null) {
             val down = event.action == KeyEvent.ACTION_DOWN
+            if (infoSheet) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU -> {
+                        if (down) dismissConfigSheet()
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP -> { infoScroll?.scrollBy(0, -80); return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { infoScroll?.scrollBy(0, 80); return true }
+                    else -> return true
+                }
+            }
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP -> { if (down) moveConfigSelection(-1); return true }
                 KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) moveConfigSelection(1); return true }
@@ -245,14 +302,14 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_UP -> { if (down) moveLogSelection(-1); return true }
                 KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) moveLogSelection(1); return true }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_BACK -> {
-                    if (down) btnMenuBinding.requestFocus()
+                    if (down) btnHelp.requestFocus()
                     return true
                 }
                 KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> return true
             }
         } else if (down && event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
             // D-pad down from the last row of icon buttons enters the log area
-            if (btnInjectionMode.hasFocus() || btnMenuBinding.hasFocus()) {
+            if (btnInjectionMode.hasFocus() || btnMenuBinding.hasFocus() || btnHelp.hasFocus()) {
                 logBox.requestFocus()
                 return true
             }
@@ -296,7 +353,7 @@ class MainActivity : AppCompatActivity() {
         configRows.forEachIndexed { i, tv ->
             val selected = i == configSelected
             tv.text = (if (selected) "▶ " else "    ") + configItems[i]
-            tv.setTextColor(if (selected) 0xFF3A6322.toInt() else 0xFF5A6754.toInt())
+            tv.setTextColor(if (selected) 0xFFD92B1C.toInt() else 0xFF5A6754.toInt())
             tv.isSelected = selected
         }
     }
@@ -313,20 +370,11 @@ class MainActivity : AppCompatActivity() {
         configSheet = null
         configRows.clear()
         configOnSelect = null
+        infoSheet = false
+        infoScroll = null
     }
 
-    private fun showConfigSheet(
-        title: String,
-        sub: String,
-        items: Array<String>,
-        currentIndex: Int,
-        onSelect: (Int) -> Unit
-    ) {
-        dismissConfigSheet()
-        configItems = items.toList()
-        configSelected = currentIndex.coerceIn(0, items.size - 1)
-        configOnSelect = onSelect
-
+    private fun buildOverlaySheet(): Pair<FrameLayout, LinearLayout> {
         val ctx = this
         val sheet = FrameLayout(ctx).apply {
             setBackgroundColor(0x6B1F2A1A.toInt())
@@ -340,8 +388,7 @@ class MainActivity : AppCompatActivity() {
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_sheet)
-            setPadding(40, 36, 40, 30)
-            minimumWidth = 760
+            setPadding(44, 36, 44, 30)
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -349,47 +396,127 @@ class MainActivity : AppCompatActivity() {
             ).apply { setMargins(80, 80, 80, 80) }
             setOnClickListener { } // consume, do not dismiss when tapping the card
         }
-        val titleView = TextView(ctx).apply {
+        sheet.addView(card)
+        addContentView(sheet, sheet.layoutParams)
+        configSheet = sheet
+        return sheet to card
+    }
+
+    private fun showConfigSheet(
+        title: String,
+        sub: String,
+        items: Array<String>,
+        currentIndex: Int,
+        onSelect: (Int) -> Unit
+    ) {
+        dismissConfigSheet()
+        infoSheet = false
+        configItems = items.toList()
+        configSelected = currentIndex.coerceIn(0, items.size - 1)
+        configOnSelect = onSelect
+
+        val (_, card) = buildOverlaySheet()
+        val titleView = TextView(this).apply {
             text = title
-            textSize = 15f
+            textSize = 18f
             setTextColor(0xFF1F2A1A.toInt())
-            setPadding(0, 0, 0, 3)
+            setPadding(0, 0, 0, 4)
         }
         card.addView(titleView)
-        val subView = TextView(ctx).apply {
+        val subView = TextView(this).apply {
             text = sub
-            textSize = 9f
+            textSize = 12f
             setTextColor(0xFF8B9786.toInt())
-            setPadding(0, 0, 0, 16)
+            setPadding(0, 0, 0, 18)
         }
         card.addView(subView)
 
         configRows.clear()
         items.forEachIndexed { i, label ->
-            val row = TextView(ctx).apply {
-                textSize = 10.5f
-                setPadding(20, 12, 20, 12)
+            val row = TextView(this).apply {
+                textSize = 14f
+                setPadding(22, 13, 22, 13)
                 setBackgroundResource(R.drawable.bg_opt)
                 setOnClickListener { configSelected = i; commitConfigSelection() }
             }
             configRows.add(row)
             card.addView(row, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 4 })
+            ).apply { topMargin = 5 })
         }
 
-        val hint = TextView(ctx).apply {
+        val hint = TextView(this).apply {
             text = "↑↓ 选择   •   OK 应用   •   返回 取消"
-            textSize = 8.5f
+            textSize = 11f
             setTextColor(0xFF8B9786.toInt())
             setPadding(0, 18, 0, 0)
         }
         card.addView(hint)
-
-        sheet.addView(card)
-        addContentView(sheet, sheet.layoutParams)
-        configSheet = sheet
         refreshConfigHighlight()
+    }
+
+    /** Help & About: single-window overlay so injected keys dismiss it reliably. */
+    private fun showHelpSheet() {
+        dismissConfigSheet()
+        infoSheet = true
+        val (_, card) = buildOverlaySheet()
+        val ctx = this
+
+        val titleView = TextView(ctx).apply {
+            text = "帮助与关于"
+            textSize = 20f
+            setTextColor(0xFF1F2A1A.toInt())
+            setPadding(0, 0, 0, 18)
+        }
+        card.addView(titleView)
+
+        val d = resources.displayMetrics.density
+        val scroll = ScrollView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams((780 * d).toInt(), (350 * d).toInt())
+        }
+        infoScroll = scroll
+        val content = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        fun heading(text: String) = TextView(ctx).apply {
+            this.text = text
+            textSize = 15f
+            setTextColor(0xFF3A6322.toInt())
+            textStyle = android.graphics.Typeface.BOLD
+            setPadding(0, 10, 0, 6)
+        }
+        fun body(text: String) = TextView(ctx).apply {
+            this.text = text
+            textSize = 13f
+            setTextColor(0xFF5A6754.toInt())
+            lineSpacingExtra = 4f
+            setPadding(0, 0, 0, 6)
+        }
+        content.addView(heading("apple 遥控器依赖："))
+        content.addView(body("- TVRemoteIME （ 建议必装：newPersonKing/TVRemoteIME ）"))
+        content.addView(body("- ADB  （ 部分机型无法开启自启动，adb不是最优，但是功能最完善 ）"))
+        content.addView(body("- 无障碍 （ 部分系统窗口遥控权限要靠无障碍 ）"))
+
+        content.addView(heading("使用与操作："))
+        content.addView(body("- iPhone 控制中心 →「Apple TV 遥控器」→ 输入配对码 1111"))
+        content.addView(body("- ↓ 进入事件日志，↑↓ 翻看，← 返回"))
+        content.addView(body("- 焦点按钮：OK 执行，返回/MENU 关闭浮层"))
+
+        content.addView(heading("关于"))
+        content.addView(body("ATVRemote"))
+        content.addView(body("版本号：${BuildConfig.VERSION_NAME}"))
+        content.addView(body("移植版：fqw000/atv-core/tree:mitv4a-stable"))
+        content.addView(body("核心atv-core：corvofeng/atv-core @//wangqifei.eu.org/"))
+        scroll.addView(content)
+        card.addView(scroll)
+
+        val hint = TextView(ctx).apply {
+            text = "返回 / MENU 关闭"
+            textSize = 11f
+            setTextColor(0xFF8B9786.toInt())
+            setPadding(0, 16, 0, 0)
+        }
+        card.addView(hint)
     }
 
     private fun startAtvService() {
@@ -406,19 +533,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setChannelState(card: LinearLayout, state: TextView, level: Int, text: String) {
+    /** level: 0=off, 1=warn, 2=ok, 3=error */
+    private fun setChannelState(
+        card: LinearLayout,
+        icon: ImageView?,
+        state: TextView,
+        level: Int,
+        text: String
+    ) {
         when (level) {
-            2 -> { // ok / ready
+            2 -> {
                 card.setBackgroundResource(R.drawable.bg_ch_ok)
                 state.setTextColor(0xFF3A6322.toInt())
+                icon?.setColorFilter(Color.parseColor("#48752C"))
             }
-            1 -> { // warn / untested
+            3 -> {
+                card.setBackgroundResource(R.drawable.bg_ch_err)
+                state.setTextColor(0xFFC62819.toInt())
+                icon?.setColorFilter(Color.parseColor("#EA3323"))
+            }
+            1 -> {
                 card.setBackgroundResource(R.drawable.bg_ch_warn)
                 state.setTextColor(0xFFB87500.toInt())
+                icon?.setColorFilter(Color.parseColor("#B87500"))
             }
-            else -> { // off
+            else -> {
                 card.setBackgroundResource(R.drawable.bg_ch_off)
                 state.setTextColor(0xFF8B9786.toInt())
+                icon?.setColorFilter(Color.parseColor("#B9C2B4"))
             }
         }
         state.text = text
@@ -447,18 +589,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         val hwOk = RemoteController.isHardwareAvailable
-        val httpOk = HttpKeyDriver.lastOk.get()
+        val httpOk = HttpKeyDriver.available
         val accessOk = AtvAccessibilityService.isServiceRunning
         val adbOk = LocalAdbDriver.isConnected.get()
         val lastUsed = KeyDispatcher.lastUsedEngine
 
-        setChannelState(chHardware, chHardwareState, if (hwOk) 2 else 0, if (hwOk) "就绪" else "不可用")
-        setChannelState(chHttp, chHttpState, if (httpOk) 2 else 1, if (httpOk) "已连" else "未测试")
-        setChannelState(chA11y, chA11yState, if (accessOk) 2 else 0, if (accessOk) "就绪" else "关闭")
-        setChannelState(chAdb, chAdbState, if (adbOk) 2 else 0, if (adbOk) "已连" else "断开")
+        setChannelState(chHardware, null, chHardwareState, if (hwOk) 2 else 0, if (hwOk) "就绪" else "不可用")
+        setChannelState(chHttp, icHttp, chHttpState, if (httpOk) 2 else 3, if (httpOk) "已连接" else "未检测到")
+        setChannelState(chA11y, icA11y, chA11yState, if (accessOk) 2 else 0, if (accessOk) "就绪" else "关闭")
+        setChannelState(chAdb, icAdb, chAdbState, if (adbOk) 2 else 0, if (adbOk) "已连" else "断开")
+
+        tvHttpNotice.visibility = if (httpOk) View.GONE else View.VISIBLE
+        tvHttpHint.text = if (httpOk) "TVRemoteIME 已就绪" else "未检测到 TVRemoteIME"
+        tvHttpHint.setTextColor(if (httpOk) 0xFF3A6322.toInt() else 0xFFC62819.toInt())
 
         tvEffective.text = if (lastUsed == "未执行") "等待首个按键" else lastUsed
-        tvAccessibility.text = if (accessOk) "无障碍已就绪" else "等待连接"
         refreshLogSelection()
     }
 

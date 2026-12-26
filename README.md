@@ -36,13 +36,13 @@ Prebuilt binaries are attached to the [latest release](https://github.com/corvof
 
 Prefer to build it yourself? See [Build from source](#build-from-source).
 
-> **MiTV4A fork users:** the upstream table above points to upstream releases. This fork publishes signed APKs as GitHub Actions artifacts (`FakeAtv-mitv4a-APK`) on the `mitv4a-stable` branch — see [Build & download (fork)](#build--download-fork).
+> **MiTV4A fork users:** the upstream table above points to upstream releases. This fork automatically publishes signed APKs to the [mitv4a-stable Release](https://github.com/fqw000/atv-core/releases/tag/mitv4a-stable) on every CI build, in addition to the `FakeAtv-mitv4a-APK` Actions artifact — see [Build & download (fork)](#build--download-fork).
 
 ---
 
 ## MiTV4A fork changes
 
-This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **33 commits** on top of upstream `main`; current receiver version is **1.5.22** (versionCode 27).
+This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A** (MiTV4A, Android 6.0.1 / API 23, arm64-v8a + armeabi-v7a). The macOS and Windows controller code is unchanged from upstream. The `mitv4a-stable` branch carries **34 commits** on top of upstream `main`; current receiver version is **1.5.23** (versionCode 28).
 
 ### Build & download (fork)
 
@@ -50,12 +50,12 @@ This fork is a device-specific port of the Android receiver for **Xiaomi MiTV 4A
 | :--- | :--- |
 | Branch | `mitv4a-stable` |
 | CI workflow | `.github/workflows/build-mitv4a.yml` — triggers on push to `mitv4a` / `mitv4a-stable` |
-| Artifact | `FakeAtv-mitv4a-APK` → `FakeAtv-release-<version>-mitv4a.apk` |
+| Artifact | `FakeAtv-mitv4a-APK` → `FakeAtv-release-<version>-mitv4a.apk`, auto-published to the `mitv4a-stable` Release |
 | Signing | In-Actions `zipalign` + `apksigner` (v1/v2/v3), certificate `CN=mitv4a-port` |
 | Required secrets | `KEYSTORE_B64`, `KEYSTORE_PASS`, `KEY_ALIAS` |
 | Target ABI | API 23; `arm64-v8a`, `armeabi-v7a` |
 
-The signing key is **not** in the repository; CI decodes it from `KEYSTORE_B64`. Releases are therefore taken from the workflow artifact rather than a tagged GitHub Release.
+The signing key is **not** in the repository; CI decodes it from `KEYSTORE_B64`. After a successful build, `softprops/action-gh-release` publishes the signed APK to the `mitv4a-stable` GitHub Release (`make_latest: true`); the workflow artifact remains available as well.
 
 ### What changed
 
@@ -156,6 +156,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.20 | `20da223` | Mute fork label inline with title; compress layout to fit one 1920x1080 screen |
 | v1.5.21 | — | Accessibility navigation inside system "安装确认" dialog (FLAG_ALT_FOCUSABLE_IM blocks IME) |
 | v1.5.22 | — | Redesign MainActivity in light Google TV style: 4 icon buttons with focus labels, channel status cards, D-pad focusable event log |
+| v1.5.23 | — | Active TCP probe on port 9978 for HTTP/IME status with install hint; Google TV 10-foot typography and trimmed copy; transparent icons with red focus tint, 5th Help & About button/overlay; auto-publish signed APK to GitHub Release |
 
 ---
 
