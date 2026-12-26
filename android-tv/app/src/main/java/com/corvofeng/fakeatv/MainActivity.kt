@@ -477,7 +477,7 @@ class MainActivity : AppCompatActivity() {
             this.text = text
             textSize = 15f
             setTextColor(0xFF3A6322.toInt())
-            typeface = android.graphics.Typeface.BOLD
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             setPadding(0, 10, 0, 6)
         }
         fun body(text: String) = TextView(ctx).apply {
