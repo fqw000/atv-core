@@ -156,7 +156,7 @@ Every key follows one path: `_hidC → on_button → KeyDispatcher → HttpKeyDr
 | v1.5.20 | `20da223` | Mute fork label inline with title; compress layout to fit one 1920x1080 screen |
 | v1.5.21 | — | Accessibility navigation inside system "安装确认" dialog (FLAG_ALT_FOCUSABLE_IM blocks IME) |
 | v1.5.22 | — | Redesign MainActivity in light Google TV style: 4 icon buttons with focus labels, channel status cards, D-pad focusable event log |
-| v1.5.23 | — | Active TCP probe on port 9978 for HTTP/IME status with install hint; Google TV 10-foot typography and trimmed copy; transparent icons with red focus tint, 5th Help & About button/overlay; OK in log opens full-log sheet, hardware remote ready by default; ADB status probe & first-key replay; auto-publish signed APK to GitHub Release |
+| v1.5.23 | — | Active TCP probe on port 9978 for HTTP/IME status with install hint; Google TV 10-foot typography and trimmed copy; transparent icons with red focus tint, 5th Help & About button/overlay; OK in log opens full-log sheet, hardware remote ready by default; ADB status probe & first-key replay; one-shot probe on launch/resume to cut idle resource use; auto-publish signed APK to GitHub Release |
 
 ---
 
@@ -350,9 +350,18 @@ The Companion Link protocol streams high-frequency delta coordinates. `atv-core`
 3. For the emulator, check the bridge: `python3 scripts/bridge_emulator.py status`.
 
 **Keys don't respond on TV / ADB connection error?**
-1. Verify "Network ADB" and "USB Debugging" are on in Developer Options.
-2. Relaunch the app and watch for the RSA fingerprint dialog — check **"Always allow"** and tap **Allow**.
-3. If no prompt appears, run `adb connect <TV_IP>:5555` from a computer to trigger initial trust.
+1. Verify "Network ADB" and "USB Debugging" are on in Developer Options (some MiTV4A firmwares reset this on reboot).
+2. Run `adb connect <TV_IP>:5555` from a computer; when the TV shows the RSA fingerprint dialog, check **"Always allow"** and tap **Allow**. This writes the computer's public key to `/data/misc/adb/adb_keys` on the TV.
+3. Push that **already-trusted** keypair to a directory the app can read (the app's self-generated key is not in the trust list, so the AUTH handshake times out):
+   ```bash
+   adb push ~/.android/adbkey     /data/local/tmp/fakeatv-adb/adbkey
+   adb push ~/.android/adbkey.pub /data/local/tmp/fakeatv-adb/adbkey.pub
+   adb shell chmod 644 /data/local/tmp/fakeatv-adb/adbkey /data/local/tmp/fakeatv-adb/adbkey.pub
+   ```
+   (`/data/local/tmp/fakeatv-adb` lands as `0644 shell:shell`, readable by the app UID; `/sdcard/Download` is forced to `0660 root:sdcard_rw` by FUSE, where `chmod` is a no-op and reads fail with EACCES.)
+4. Relaunch the app (or switch to ADB injection mode). `Using public-directory ADB keypair ...` followed by `Successfully connected to local ADB daemon!` in logcat means the ADB channel is ready.
+
+> **Note: iPhone remote control does not depend on ADB.** Control Center → Apple TV Remote goes through the receiver → `TVRemoteIME` `127.0.0.1:9978/key` (HTTP/IME channel); installing and enabling TVRemoteIME is enough. ADB is only used for system windows IME cannot reach (install-confirm dialog, RecentsPanel) and mouse-cursor gestures.
 
 **Can't find Accessibility settings on Android TV?**
 Some TV skins hide the menu. Use the "ACCESSIBILITY SETTINGS" dialog in the app, or run:

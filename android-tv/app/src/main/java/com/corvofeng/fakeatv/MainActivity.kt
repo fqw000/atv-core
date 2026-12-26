@@ -8,8 +8,6 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
@@ -84,26 +82,22 @@ class MainActivity : AppCompatActivity() {
     private var infoSheet = false
     private var infoScroll: ScrollView? = null
 
-    // Active HTTP/IME probe: keeps the channel card truthful before the first key.
-    private val probeHandler = Handler(Looper.getMainLooper())
+    // One-shot probe on launch / resume: no periodic polling to save resources.
+    // HttpKeyDriver.postKey() also refreshes availability on the first real key.
     private var probing = false
-    private val probeRunnable = object : Runnable {
-        override fun run() {
-            if (!probing) {
-                probing = true
-                Thread {
-                    HttpKeyDriver.probe()
-                    // Throttled ADB reconnect probe (5s inside LocalAdbDriver) so
-                    // the channel card detects ADB enabled after boot.
-                    LocalAdbDriver.isConnectedOrRetry()
-                    runOnUiThread {
-                        probing = false
-                        updateUi()
-                    }
-                }.start()
+    private fun probeOnce() {
+        if (probing) return
+        probing = true
+        Thread {
+            HttpKeyDriver.probe()
+            // Throttled ADB reconnect probe (5s inside LocalAdbDriver) so
+            // the channel card detects ADB enabled after boot.
+            LocalAdbDriver.isConnectedOrRetry()
+            runOnUiThread {
+                probing = false
+                updateUi()
             }
-            probeHandler.postDelayed(this, 2500L)
-        }
+        }.start()
     }
 
     private val receiver = object : BroadcastReceiver() {
@@ -120,7 +114,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         KeyDispatcher.init(this)
-        HttpKeyDriver.probe()
 
         tvStatus = findViewById(R.id.tvStatus)
         tvIp = findViewById(R.id.tvIp)
@@ -248,13 +241,12 @@ class MainActivity : AppCompatActivity() {
         } else {
             registerReceiver(receiver, filter)
         }
-        probeHandler.post(probeRunnable)
+        probeOnce()
         updateUi()
     }
 
     override fun onPause() {
         super.onPause()
-        probeHandler.removeCallbacks(probeRunnable)
         unregisterReceiver(receiver)
     }
 

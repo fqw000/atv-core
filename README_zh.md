@@ -156,7 +156,7 @@
 | v1.5.20 | `20da223` | 弱化移植版标识并与标题同行；压缩布局适配 1920x1080 单屏 |
 | v1.5.21 | — | 系统「安装确认」弹窗无障碍遥控（FLAG_ALT_FOCUSABLE_IM 屏蔽 IME） |
 | v1.5.22 | — | 重写 MainActivity 为亮色 Google TV 风格：4 图标按钮（焦点浮出文字）、通道状态卡、D-pad 可聚焦事件日志 |
-| v1.5.23 | — | 9978 端口主动探测 HTTP/IME 状态并显示安装提示；Google TV 10-foot 字号放大与说明精简；透明图标 + 红色焦点态、新增「帮助与关于」浮层；日志 OK 查看完整记录、硬件遥控器默认就绪；ADB 状态周期探测与首键重放；CI 自动发布签名 APK 到 GitHub Release |
+| v1.5.23 | — | 9978 端口主动探测 HTTP/IME 状态并显示安装提示；Google TV 10-foot 字号放大与说明精简；透明图标 + 红色焦点态、新增「帮助与关于」浮层；日志 OK 查看完整记录、硬件遥控器默认就绪；ADB 状态探测与首键重放；启动/唤醒各探测一次以降低资源占用；CI 自动发布签名 APK 到 GitHub Release |
 
 ---
 
@@ -350,9 +350,18 @@ Companion Link 协议以高频流式发送增量坐标。`atv-core` 将其转换
 3. 模拟器场景检查桥接：`python3 scripts/bridge_emulator.py status`。
 
 **电视按键无反应 / ADB 连接失败？**
-1. 确认开发者选项里「网络调试」与「USB 调试」已开启。
-2. 重启应用，留意 RSA 指纹授权弹窗——勾选**「始终允许」**并点**允许**。
-3. 若无弹窗，从电脑执行 `adb connect <电视IP>:5555` 触发首次信任。
+1. 确认开发者选项里「网络调试」与「USB 调试」已开启（MiTV4A 部分固件重启后会关闭，需重新开启）。
+2. 从电脑执行 `adb connect <电视IP>:5555`，电视弹出 RSA 指纹授权框时勾选**「始终允许」**并点**允许**。这一步会把电脑的公钥写入电视 `/data/misc/adb/adb_keys`。
+3. 把电脑这把**已获信任**的密钥对推送到应用可读目录（关键：应用自生成密钥不在信任列表里，AUTH 握手会超时）：
+   ```bash
+   adb push ~/.android/adbkey     /data/local/tmp/fakeatv-adb/adbkey
+   adb push ~/.android/adbkey.pub /data/local/tmp/fakeatv-adb/adbkey.pub
+   adb shell chmod 644 /data/local/tmp/fakeatv-adb/adbkey /data/local/tmp/fakeatv-adb/adbkey.pub
+   ```
+   （`/data/local/tmp/fakeatv-adb` 下 push 得到 `0644 shell:shell`，应用 UID 可直接读取；`/sdcard/Download` 下 FUSE 强制 `0660 root:sdcard_rw`，`chmod` 无效会 EACCES。）
+4. 重启应用（或切到 ADB 注入模式），logcat 出现 `Using public-directory ADB keypair ...` 与 `Successfully connected to local ADB daemon!` 即表示 ADB 通道就绪。
+
+> **注意：iPhone 遥控本身不依赖 ADB。** 控制中心 → Apple TV 遥控器走的是接收端 → `TVRemoteIME` 的 `127.0.0.1:9978/key`（HTTP/IME 通道），装好并开启 TVRemoteIME 即可遥控。ADB 通道只用于 IME 触达不了的系统窗口（安装确认弹窗、后台面板）与鼠标光标手势。
 
 **Android TV 找不到无障碍设置？**
 部分定制系统隐藏了该菜单。使用应用内的「ACCESSIBILITY SETTINGS」弹窗，或执行：
